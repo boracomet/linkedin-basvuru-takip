@@ -1,59 +1,99 @@
-![Başvuru istatistik kapak görseli: LinkedIn ilan listesine büyüteçle bakılan bir sahne](assets/kapak.jpg)
+<p align="center"><img src="icons/logo.svg" width="96" alt=""></p>
 
-# Başvuru istatistik
+<h1 align="center">Başvuru İstatistik</h1>
 
-## Manifesto
+<p align="center">LinkedIn’de yaptığın başvuruların kaçına gerçekten bakıldı? Bu Chrome eklentisi sayar.</p>
 
-Bu araç, LinkedIn’de **“Kolay Başvuru”** yöntemiyle yaptığınız iş başvurularının görüntülenip görüntülenmediğini ve başvurular sırasında CV’nizin indirilip indirilmediğini gerçek veriler üzerinden takip etmenizi sağlar.
+<p align="center"><a href="https://boracomet.github.io/linkedin-basvuru-takip/"><b>Kurulum sayfası ve tanıtım videosu</b></a></p>
 
-**İş başvurularınızı takip edin, başvuru süreçlerinizi analiz edin ve tüm verilerinizi tek bir ekrandan kolayca görüntüleyin.**
+[![Tarama panelini gösteren tanıtım videosundan bir kare](site/img/video.jpg)](https://boracomet.github.io/linkedin-basvuru-takip/)
 
-Chrome tabanlı script ve eklenti olarak kullanılabilir.
+> [!IMPORTANT]
+> **Sayılar her şeyi göstermez.** Yalnızca LinkedIn’deki görüntülenmeleri ve CV indirmelerini kapsar. Firmalar 3. parti hizmetler kullanıyor, sana e-postayla dönüyor veya sana bildirim gitmeden CV’ni indiriyor olabilir. “Görüntülenmedi” yazması, başvuruna kimsenin bakmadığını kanıtlamaz.
 
-Paylaşıldığı platform LinkedIn. Gönderi: [Son 1 yılda başvurduğum iş ilanları](https://www.linkedin.com/feed/update/urn:li:activity:7507938457974104065/). **300 bin gösterim**, **1.583 beğeni**.
+## Ne yapar
 
-## Teknik kaos özeti
-
-LinkedIn, başvurularının listesini tek tuşla indirtecek bir yer sunmuyor. Ekranda sade bir liste görürsün. O listenin arkası ise dağınıktır. Eklenti, bu dağınıklığın içinden hâlâ okunabilen kısmı okur.
-
-Okuduğu yer, LinkedIn’in senin **Başvuruldu** satırına yazdığı cümledir. Örneğin “Başvuru görüntülendi” ya da “CV indirildi”. İşe alım uzmanının kendi ekranını görmez. Bilgileri başka bir yere de göndermez.
-
-### Sayfa neden dağınık
-
-Liste, sayfayı aşağı indirdikçe parça parça gelir. Bazı satırlar önce boş gri kutudur. Yazı sonradan oturur. O boş kutuları saymaya kalkarsan eksik liste çıkarırsın.
-
-Asıl liste çoğu zaman ekrana çizilmeden önce gelir. Tarayıcın, senin adına LinkedIn’e “başvurularımı getir” diye sorar. Cevap düz bir tablo değildir. “2. sayfa” diye bir düğme de her zaman durmaz. Cevabın içinde “10. kayıttan itibaren 20 tane daha” gibi gizli bir sayfa bilgisi vardır.
-
-Bir kısmı daha da gariptir. Yazılar, ekranda kutu olmadan önce bir notun içinde durur. Sen daha satırı görmemişsindir. Not ise çoktan gelmiştir.
-
-### Eklenti ne yapar
-
-Sen LinkedIn’e zaten giriş yapmışsındır. Eklenti senden şifre istemez. Sayfa açılırken LinkedIn’in kendi sorusunu duyar ve aynı soruyu, senin açık oturumunla, yalnızca başvuru listesini getiren adreslerde bir kez daha sorar.
-
-Bu hızlı yol listeyi doldurursa tarama biter. Dolduramazsa eklenti ekrandaki yazıyı okur. Gri kutular yazıya dönene kadar bekler, sonra bir sonraki sayfaya geçer. Bu sırada sekmeyi kapatırsan tarama da durur.
-
-Her başvuru tek bir cümleye iner. Sıra şöyledir:
-
-1. **CV indirildi.** CV’n indirildiyse bu yazılır.
-2. **Görüntülendi.** Başvuruna bakıldıysa bu yazılır.
-3. **Görüntülenmeden yeniden yayınlandı.** İlan, sen başvurduktan sonra yeniden paylaşılmışsa ve hâlâ bakılmamışsa bu yazılır. İkisi de “1 hafta önce” diyorsa sayılmaz. Yeniden yayın, başvurudan daha yeni olmalıdır.
-4. **Başvuru gönderildi fakat görüntülenmedi.** Yukarıdakilerin hiçbiri yoksa bu yazılır.
-
-İlan kapanmış olabilir. Bu ayrı bir nottur. Gönderilip bakılmamış bir başvuruda cümle yine “Başvuru gönderildi fakat görüntülenmedi.” kalır.
-
-Sonuç yalnızca senin bilgisayarında durur. Daha sonra bir ilan açtığında eklenti firma adını bu kayıtla karşılaştırır. “A.Ş.”, “Ltd.” gibi ekler aynı firmayı gizlemesin diye ayıklanır. O firmaya daha önce başvurduysan sağ altta sarı bir uyarı çıkar. Uyarıya basınca ilanlar, tarihler ve durumlar açılır.
-
-Kısaca LinkedIn listeyi tek parça vermiyor. Eklenti önce gizlice gelen cevabı okur. O yetmezse ekrandaki yazıyı sayfa sayfa okur. Sonucu senin bilgisayarında bırakır.
+- **Başvuruldu** listeni okur ve toplam başvuruyu, görüntülenenleri, CV’nin indirildiği başvuruları ve bakılmadan yeniden yayınlanan ilanları sayar.
+- Sonuçları LinkedIn’in içinde **Sonuçlarım** ekranında açar: aylara göre dağılım, en çok bakan ve hiç bakmayan firmalar, aranabilir arşiv. HTML ve PDF olarak indirebilirsin.
+- İş ilanlarında daha önce başvurduklarını yeşil, başka bir ilanına başvurduğun firmaları sarı etiketle işaretler.
+- 1 Aralık – 10 Ocak arasında yılbaşı ağacını kurar. Mavi Noel Baba dahil.
 
 ## Kurulum
 
-Sürüm paketi: [v1.4.3](https://github.com/boracomet/linkedin-basvuru-takip/releases/tag/v1.4.3) içindeki `basvuru-istatistik-1.4.3.zip`.
+### Terminalle
 
-1. Zip’i aç. İçinden `basvuru-istatistik-1.4.3` klasörü çıkar.
+Mac (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/boracomet/linkedin-basvuru-takip/main/kur/mac.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/boracomet/linkedin-basvuru-takip/main/kur/windows.ps1 | iex
+```
+
+Komut, dosyaları ev klasöründeki `Basvuru-Istatistik` klasörüne açar. Chrome mağaza dışındaki eklentiyi kendiliğinden kurdurmaz, bu yüzden aşağıdaki 2-4. adımları sen yaparsın.
+
+### Elle
+
+1. [ZIP dosyasını indir](https://github.com/boracomet/linkedin-basvuru-takip/archive/refs/heads/main.zip), aç ve klasörü silmeyeceğin bir yere taşı.
 2. Chrome’da `chrome://extensions` adresini aç.
-3. Geliştirici modunu aç.
-4. “Paketlenmemiş öğe yükle” ile bu klasörü seç.
-5. LinkedIn’de kendi hesabınla oturum aç. Eklenti simgesinden tarama aracını aç. **Başvuruldu** sayfasında değilsen eklenti seni oraya götürür.
-6. Aralık seç, taramayı başlat, sekmeyi açık tut. Bitince sonuçlar tek ekranda açılır.
+3. Sağ üstten **Geliştirici modu**nu aç.
+4. **Paketlenmemiş öğe yükle**ye bas ve içinde `manifest.json` olan klasörü seç.
 
-Kayıtlı sonuçlar aynı bilgisayarda durur. Yeni tarama, açık sonuç sayfasını da günceller.
+### Kurmadan, konsoldan
+
+1. [Başvuruldu sayfanı](https://www.linkedin.com/jobs-tracker/?stage=applied) aç.
+2. Geliştirici konsolunu aç (Mac: Cmd + Option + J, Windows: Ctrl + Shift + J).
+3. [`kur/konsol.js`](kur/konsol.js) dosyasının içeriğini yapıştır ve sağdaki panelden **Başlat**’a bas.
+
+Sonuç HTML dosyası olarak iner. Bu sürümde ilan etiketleri ve kayıtlı sonuçlar yoktur.
+
+> [!WARNING]
+> Konsola yapıştırılan kod, açık LinkedIn hesabına erişebilir. Yalnızca bu depodaki dosyayı kullan.
+
+### Güncelleme
+
+Terminal komutunu yeniden çalıştır veya yeni ZIP’i aynı klasörün üzerine aç. Sonra `chrome://extensions` sayfasında eklentinin yenile (↻) düğmesine bas ve LinkedIn sekmesini yenile. Klasörün yeri değişmezse kayıtlı sonuçların kalır.
+
+## Kullanım
+
+1. LinkedIn’e giriş yap, eklenti simgesinden **Tarama aracını aç**a bas.
+2. Zaman aralığını seç, **Başlat**’a bas ve bitene kadar sekmeyi açık tut.
+3. Sonuçlar kendiliğinden açılır. Sonradan bakmak için **Sonuçlarım** düğmesini kullan.
+
+## Durumlar ne demek
+
+| Durum | Anlamı |
+| --- | --- |
+| CV indirildi | LinkedIn, CV’nin indirildiğini yazmış. |
+| Görüntülendi | LinkedIn, başvuruna bakıldığını yazmış. |
+| Görüntülenmeden yeniden yayınlandı | İlan sen başvurduktan sonra yeniden yayınlanmış, başvurunda görüntülenme yok. |
+| Görüntülenmedi | Yukarıdakilerin hiçbiri yok. |
+
+## Nasıl çalışır
+
+LinkedIn başvuru listesini tek parça vermez. Eklenti önce sayfanın kendi liste isteğini senin açık oturumunla yineleyip hızlı okumayı dener. Bu olmazsa listeyi ekrandan sayfa sayfa okur. Şifre istemez, işe alım uzmanının ekranını görmez.
+
+Sorun olursa eklentiyi ve LinkedIn sekmesini yenile. Hızlı okuma çalışmıyorsa eklenti menüsündeki **Hızlı tarama raporunu kopyala** nedenini verir. Raporda başvurduğun birkaç ilanın ve firmanın adı yer alabilir, paylaşmadan önce göz at.
+
+## Sorumluluk reddi
+
+- Bu proje bağımsızdır. LinkedIn ile bağlantısı yoktur, LinkedIn tarafından onaylanmamıştır. LinkedIn adı ve markası sahibine aittir.
+- LinkedIn’in kullanım koşulları otomatik araçları kısıtlar. Hesabının kısıtlanma riski sıfır değildir, eklentiyi kullanmak senin sorumluluğundadır. Listeyi arka arkaya taramaktan kaçın.
+- LinkedIn sayfasını değiştirirse tarama eksik kalabilir veya durabilir. Sonuçların eksiksiz olduğu garanti edilmez.
+- Sonuçlar bir firma veya işe alım uzmanı hakkında kesin kanıt değildir.
+- Veriler tarayıcında kalır, geliştiriciye veya başka bir sunucuya gönderilmez.
+- Videodaki ve görsellerdeki firmalar, sayılar ve sayfalar uydurmadır.
+
+## Geliştirme
+
+Derleme adımı yok, depo klasörü doğrudan eklentidir.
+
+- Testler: `node --test tests/*.test.js`
+- Eklenti dosyaları değişince konsol sürümünü yenile: `node kur/konsol-olustur.mjs`
+- `main` dalına her gönderimde GitHub Actions testleri çalıştırır ve [site/](site/) klasöründeki sayfayı yayınlar.
+
+Geliştiren: [Bora Ata Türkoğlu](https://boraturkoglu.com). Projenin çıkış noktası olan LinkedIn gönderisi: [Son 1 yılda başvurduğum iş ilanları](https://www.linkedin.com/feed/update/urn:li:activity:7507938457974104065/). Yazı tipi Inter Tight, [OFL-1.1](fonts/OFL.txt) lisanslıdır.

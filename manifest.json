@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Başvuru istatistik",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "LinkedIn Başvuruldu listenizden başvuru istatistiklerini toplar. Veri bilgisayarınızda kalır.",
   "action": {
     "default_popup": "popup.html",
@@ -27,6 +27,7 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "results.html",
         "fonts/inter-tight-latin-400.woff2",
         "fonts/inter-tight-latin-500.woff2",
         "fonts/inter-tight-latin-600.woff2",
@@ -65,6 +66,7 @@
         "tracker-rsc.js",
         "tracker-api.js",
         "tracker-api-runner.js",
+        "festive.js",
         "scrape-panel-ui.js",
         "scrape.js"
       ],
@@ -72,7 +74,8 @@
     },
     {
       "matches": ["https://www.linkedin.com/*"],
-      "js": ["url-allow.js", "status.js", "badges-core.js", "badges.js", "float-badge.js"],
+      "js": ["url-allow.js", "status.js", "badges-core.js", "badges.js", "job-marks.js", "float-badge.js", "results-view.js"],
+      "css": ["job-marks.css"],
       "run_at": "document_idle"
     }
   ]

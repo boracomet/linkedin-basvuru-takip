@@ -15,30 +15,35 @@
 </div>
 <div class="wrap panel-hidden" id="app">
   <header class="hero">
-    <div class="hero-grid">
+    <div class="hero-top">
       <div>
         <p class="kicker">LinkedIn başvuru kaydı <span class="dot" aria-hidden="true"></span> <span id="kicker-range">—</span> <span class="dot" aria-hidden="true"></span> <span id="kicker-scraped">—</span></p>
-        <h1><span class="hero-num" id="hero-total">0</span> başvuru yaptın<br><em><span id="hero-unseen">0</span> başvuru hiç görüntülenmedi.</em></h1>
-        <p class="lede"><strong id="hero-companies">0</strong> şirkete <strong id="hero-apps">0</strong> başvuru. <strong id="hero-viewed">0</strong> başvuru görüntülendi (CV indirilenler dahil) ve <strong id="hero-cv">0</strong> tanesinde CV indirildi.</p>
+        <h1><span class="hero-num" id="hero-total">0</span> başvuru yaptın</h1>
+        <p class="lede"><strong id="hero-companies">0</strong> şirkete başvurdun. <strong id="hero-viewed">0</strong> başvurun görüntülendi, <strong id="hero-cv">0</strong> tanesinde CV’n indirildi.</p>
       </div>
-      <div class="hero-side">
-        <div class="unseen-box">
-          <div class="lbl">Hiç görüntülenmedi</div>
-          <div class="num" id="unseen-box-num">0</div>
-          <div class="sub" id="unseen-box-sub">/ 0 başvuru</div>
-        </div>
-        <aside class="seal" aria-label="Görüntülenme oranı, CV indirilenler dahil">
-          <div class="lbl">Görüntülenme oranı</div>
-          <div class="num" id="seal-rate">%0</div>
-          <div class="sub" id="seal-sub">CV indirilenler dahil</div>
-        </aside>
-      </div>
+      <div class="hero-art" id="hero-art" hidden></div>
     </div>
-    <div class="hero-meter">
-      <div class="meter-top"><span>Hiç görüntülenmeyen başvurular</span><strong id="meter-label">%0</strong></div>
-      <div class="meter-track" id="meter-track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Hiç görüntülenmeyen başvuruların oranı"><div class="meter-fill" id="meter-fill"></div></div>
+    <div class="hero-stats">
+      <div class="unseen-box">
+        <div class="lbl">Hiç görüntülenmedi</div>
+        <div class="num" id="unseen-box-num">0</div>
+        <div class="sub" id="unseen-box-sub">/ 0 başvuru</div>
+      </div>
+      <div class="seal">
+        <div class="lbl">Görüntülenme oranı</div>
+        <div class="num" id="seal-rate">%0</div>
+        <div class="sub" id="seal-sub">CV indirilenler dahil</div>
+      </div>
     </div>
   </header>
+
+  <aside class="note" aria-labelledby="note-title">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.5v.1M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z"/></svg>
+    <div>
+      <h2 id="note-title">Hemen küsme, LinkedIn her şeyi görmüyor</h2>
+      <p>Bu sayılar yalnızca LinkedIn’deki görüntülenmeleri ve CV indirmelerini kapsar. Firmalar 3. parti hizmetler kullanıyor, sana e-postayla dönüyor veya bildirim gitmeden CV’ni indiriyor olabilir.</p>
+    </div>
+  </aside>
 
   <section class="panel" aria-labelledby="ozet-title">
     <div class="panel-head">
@@ -66,6 +71,13 @@
         <div class="s" id="fn-cv-p">%0</div>
         <p class="step-note">Görüntülenenlerin içinden</p>
       </article>
+      <article class="step repost">
+        <div class="k">Bakılmadan yeniden yayın</div>
+        <div class="n" id="fn-repost">0</div>
+        <div class="track"><div class="fill" data-bar="repost"></div></div>
+        <div class="s" id="fn-repost-p">%0</div>
+        <p class="step-note">Görüntülenmeyenlerin içinden</p>
+      </article>
     </div>
     <div class="mix-block">
       <h3 class="mix-title" id="mix-title">Çalışma şekli</h3>
@@ -73,15 +85,39 @@
     </div>
   </section>
 
-  <section class="panel" aria-labelledby="okuma-title">
-    <div class="panel-head">
-      <h2 id="okuma-title">Sayılar ne söylüyor?</h2>
-      <p>Sayılar LinkedIn’in kendi sayfasından alındı.</p>
+  <section class="panel festive-panel" id="festive-panel" aria-labelledby="festive-title" hidden>
+    <div class="festive-tree" id="festive-tree"></div>
+    <div>
+      <h2 id="festive-title">LinkedIn iş ağacın</h2>
+      <p class="festive-lede">Bu yıl süsleri firmalar astı. Dalları sen büyüttün.</p>
+      <dl class="festive-list">
+        <div><dt><span class="tag seen">Görüldü</span></dt><dd><strong id="ft-seen">0</strong> Bakıp çıktılar. Mağaza gezer gibi.</dd></div>
+        <div><dt><span class="tag cv">CV indirildi</span></dt><dd><strong id="ft-cv">0</strong> CV’n artık bir “Yeni klasör (2)” içinde yaşıyor.</dd></div>
+        <div><dt><span class="tag wait">Size döneceğiz</span></dt><dd><strong id="ft-wait">0</strong> Henüz bakılmadı. Hangi yıl olduğunu söylemediler.</dd></div>
+        <div><dt><span class="tag again">Süreç devam ediyor</span></dt><dd><strong id="ft-again">0</strong> Bakılmadan yeniden yayınlandı. Aynı süs, yeni kutu.</dd></div>
+      </dl>
+      <p class="festive-wish">Yeni yılda bol dönüşlü, az aşamalı mülakatlar.</p>
     </div>
-    <div class="insights">
-      <article class="insight"><h3>Görüntülenmeyenler</h3><p><strong id="n-total">0</strong> başvurundan <strong id="n-unseen">0</strong> tanesi hiç görüntülenmemiş. Bu oran, tüm başvurularının <strong id="p-unseen">%0</strong> kadarı.</p></article>
-      <article class="insight"><h3>Görüntülenenler</h3><p><strong id="n-viewed">0</strong> başvurun görüntülenmiş. Bu sayıya CV’si indirilenler de dahil. Bunların <strong id="n-cv">0</strong> tanesinde CV’n indirilmiş.</p></article>
-      <article class="insight"><h3>Görüntülenmeden yeniden yayın</h3><p><strong id="n-repost-nv">0</strong> başvuru, görüntülenmeden yeniden yayınlanmış.</p></article>
+  </section>
+
+  <section class="panel" aria-labelledby="zaman-title">
+    <div class="panel-head">
+      <h2 id="zaman-title">Ne zaman başvurdun, ne kadarına bakıldı?</h2>
+      <p id="zaman-note"></p>
+    </div>
+    <div id="timeline"></div>
+  </section>
+
+  <section class="panel duo" aria-label="Firmaların ilgisi">
+    <div>
+      <h2>Sana en çok bakanlar</h2>
+      <p class="duo-note">LinkedIn’de en çok başvurunu görüntüleyen firmalar.</p>
+      <div class="rank" id="rank-seen"></div>
+    </div>
+    <div>
+      <h2>Hiç bakmayanlar</h2>
+      <p class="duo-note">En az 2 başvurun olup hiçbiri görüntülenmeyenler.</p>
+      <div class="rank" id="rank-silent"></div>
     </div>
   </section>
 
@@ -150,6 +186,7 @@
   </footer>
 </div>
 <div id="print-root" class="print-root" hidden></div>
+<script src="festive.js"></script>
 <script src="status.js"></script>
 <script src="url-allow.js"></script>
 <script src="export-html.js"></script>

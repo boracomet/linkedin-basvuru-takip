@@ -264,12 +264,15 @@
     return got < expected;
   }
 
-  /** "Başvuruldu · 683" / "Applied · 683" */
+  /** "Başvuruldu · 683" / "Applied (1,234)" */
   function parseAppliedCountFromChipText(text) {
     var s = String(text || '').replace(/\s+/g, ' ').trim();
-    var m = s.match(/(?:Ba\u015fvuruldu|Applied)\s*[·•.\u00b7\-]?\s*(\d{1,6})\b/i);
+    // "1.234" / "1,234" are thousands. A number followed by a word is an age ("Applied 2 weeks ago").
+    var m = s.match(
+      /(?:Ba\u015fvuruldu|Applied)\s*[\u00b7\u2022.:(\-]?\s*(\d{1,3}(?:[.,]\d{3})+|\d{1,6})(?![.,]?\d|\s*[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc])/i
+    );
     if (!m) return null;
-    var n = parseInt(m[1], 10);
+    var n = parseInt(m[1].replace(/[.,]/g, ''), 10);
     return isFinite(n) && n >= 0 ? n : null;
   }
 

@@ -90,6 +90,23 @@
     };
   }
 
+  function canonicalText(text) {
+    var S = root.BasvuruStatus;
+    return S && S.canonicalText ? S.canonicalText(text) : String(text == null ? '' : text);
+  }
+
+  /**
+   * The age that belongs to the application. A row also carries posting and "viewed" ages,
+   * so an explicit "ba\u015fvurdu" wins and posting ages are never used.
+   */
+  function pickAppliedAge(text) {
+    var s = canonicalText(text).replace(/\s+/g, ' ');
+    var m =
+      s.match(new RegExp('(' + REL_ONCE + '\\s+ba\\u015fvurdu)', 'i')) ||
+      s.match(new RegExp('(' + REL_ONCE + ')(?!\\s+(?:yeniden|yay\\u0131n|payla\\u015f|g\\u00f6r\\u00fcnt|indirildi))', 'i'));
+    return m ? m[1].trim() : null;
+  }
+
   function detectCv(blob) {
     if (root.BasvuruStatus && root.BasvuruStatus.detectCvDownloaded) {
       return root.BasvuruStatus.detectCvDownloaded(blob);
@@ -117,11 +134,8 @@
    * Parse applied / publish / closed / viewed / cv from a single row's text blob.
    */
   function parseTrackerRowText(blob) {
-    var text = String(blob || '').replace(/\s+/g, ' ').trim();
-    var appliedM = text.match(
-      /(\d+\s+(?:dakika|saat|g\u00fcn|hafta|ay|y\u0131l)\s+\u00f6nce(?:\s+ba\u015fvurdu)?)/i
-    );
-    var appliedAt = appliedM ? appliedM[1].replace(/\s+/g, ' ').trim() : null;
+    var text = canonicalText(blob).replace(/\s+/g, ' ').trim();
+    var appliedAt = pickAppliedAge(text);
 
     var closed =
       text.indexOf(CLOSED_PHRASE) !== -1 ||
@@ -221,7 +235,7 @@
   function parseRelativeToDate(appliedAt, now) {
     if (!appliedAt) return null;
     now = now || new Date();
-    var s = String(appliedAt).toLowerCase();
+    var s = canonicalText(appliedAt).toLowerCase();
     var m = s.match(/(\d+)\s*(dakika|saat|g\u00fcn|hafta|ay|y\u0131l)/i);
     if (!m) return null;
     var n = parseInt(m[1], 10);
@@ -336,6 +350,8 @@
     UNKNOWN_COMPANY: UNKNOWN_COMPANY,
     AGE_STOP_CONSECUTIVE: AGE_STOP_CONSECUTIVE,
     AGE_STOP_FULL_PAGE_MIN_PARSED: AGE_STOP_FULL_PAGE_MIN_PARSED,
+    canonicalText: canonicalText,
+    pickAppliedAge: pickAppliedAge,
     parseTrackerRowText: parseTrackerRowText,
     rowDedupeKey: rowDedupeKey,
     resetDedupeCounter: resetDedupeCounter,

@@ -38,9 +38,59 @@
     unseen: 'unseen',
   };
 
+  /**
+   * LinkedIn writes the same row in several ways ("2 hafta \u00f6nce ba\u015fvurdu", "2 hf. \u00f6nce",
+   * "Applied 2w ago"). Every parser reads one form: "<n> <birim> \u00f6nce [ba\u015fvurdu|yay\u0131nlad\u0131|...]".
+   */
+  var UNIT_TR = [
+    [/^(?:minutes?|mins?|m|dakika|dak|dk)$/i, 'dakika'],
+    [/^(?:hours?|hrs?|h|saat|sa)$/i, 'saat'],
+    [/^(?:days?|d|g\u00fcn|gn|g)$/i, 'g\u00fcn'],
+    [/^(?:weeks?|wks?|w|hafta|hft|hf)$/i, 'hafta'],
+    [/^(?:months?|mos?|ay)$/i, 'ay'],
+    [/^(?:years?|yrs?|y|y\u0131l|yl)$/i, 'y\u0131l'],
+  ];
+  var EN_AGE_RE =
+    /(?:\b(applied|submitted|reposted|posted)\s*:?\s*(?:on\s+linkedin\s+)?)?\b(\d+|an?|one)\s*(minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|w|months?|mos?|years?|yrs?|y)\.?\s+ago\b/gi;
+  var EN_WORD_RE = /\b(applied|submitted|reposted|posted)\s+(just now|today|yesterday)\b/gi;
+  var TR_ABBR_RE = /(\d+)\s*(dak|dk|sa|gn|g|hft|hf|yl)\.?\s+\u00f6nce/gi;
+  var TR_WORD_RE = /(az \u00f6nce|bug\u00fcn|d\u00fcn)\s+(?=ba\u015fvurdu|yeniden|yay\u0131nla|payla\u015f)/gi;
+
+  function unitTr(unit) {
+    for (var i = 0; i < UNIT_TR.length; i++) if (UNIT_TR[i][0].test(unit)) return UNIT_TR[i][1];
+    return unit;
+  }
+
+  function verbTr(verb) {
+    var v = String(verb || '').toLowerCase();
+    if (v === 'applied' || v === 'submitted') return ' ba\u015fvurdu';
+    if (v === 'reposted') return ' yeniden yay\u0131nlad\u0131';
+    if (v === 'posted') return ' yay\u0131nlad\u0131';
+    return '';
+  }
+
+  function canonicalText(text) {
+    return String(text == null ? '' : text)
+      .replace(EN_AGE_RE, function (_, verb, n, unit) {
+        return (/^\d+$/.test(n) ? n : '1') + ' ' + unitTr(unit) + ' \u00f6nce' + verbTr(verb);
+      })
+      .replace(EN_WORD_RE, function (_, verb, word) {
+        var w = word.toLowerCase();
+        var age = w === 'yesterday' ? '1 g\u00fcn' : w === 'today' ? '1 saat' : '1 dakika';
+        return age + ' \u00f6nce' + verbTr(verb);
+      })
+      .replace(TR_ABBR_RE, function (_, n, unit) {
+        return n + ' ' + unitTr(unit) + ' \u00f6nce';
+      })
+      .replace(TR_WORD_RE, function (_, word) {
+        var w = word.toLowerCase();
+        return (w === 'd\u00fcn' ? '1 g\u00fcn' : w === 'bug\u00fcn' ? '1 saat' : '1 dakika') + ' \u00f6nce ';
+      });
+  }
+
   function ageHours(text) {
     if (!text) return 1e12;
-    var s = String(text).toLowerCase();
+    var s = canonicalText(text).toLowerCase();
     var m = s.match(new RegExp('(\\d+)\\s*(' + REL_UNIT + ')', 'i'));
     if (!m) return 1e9;
     var n = parseInt(m[1], 10);
@@ -215,8 +265,19 @@
     };
   }
 
+  /**
+   * LinkedIn renders a verified posting's title twice, with a hidden
+   * "(Do\u011frulanm\u0131\u015f i\u015f ilan\u0131)" note in between. Keep the title once.
+   */
+  function cleanJobTitle(title) {
+    var t = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
+    var m = t.match(/^(.*?)\s*\((?:do\u011frulanm\u0131\u015f(?: i\u015f)? ilan\u0131?|verified(?: job)?(?: post(?:ing)?)?)\)\s*(.*)$/i);
+    return m ? m[1] || m[2] : t;
+  }
+
   function enrichApplication(app) {
     var next = Object.assign({}, app);
+    if (next.jobTitle) next.jobTitle = cleanJobTitle(next.jobTitle);
     // When rawStatus exists, refresh booleans from it before status pick.
     if (next.rawStatus != null && String(next.rawStatus).length) {
       next.cvDownloaded = detectCvDownloaded(next.rawStatus);
@@ -274,6 +335,7 @@
     CSS_CLASS: CSS_CLASS,
     CLOSED_PHRASE: CLOSED_PHRASE,
     YENIDEN_RE: YENIDEN_RE,
+    canonicalText: canonicalText,
     ageHours: ageHours,
     detectCvDownloaded: detectCvDownloaded,
     detectApplicationViewed: detectApplicationViewed,
@@ -284,6 +346,7 @@
     resolvePublishedAt: resolvePublishedAt,
     isRepublishedAfterApply: isRepublishedAfterApply,
     applicationStatus: applicationStatus,
+    cleanJobTitle: cleanJobTitle,
     enrichApplication: enrichApplication,
     summarizeStatuses: summarizeStatuses,
     companyOverlayFlags: companyOverlayFlags,

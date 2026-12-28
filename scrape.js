@@ -1,6 +1,6 @@
 /**
  * Content script: Başvuruldu tracker panel + DOM scrape.
- * Prefer \uXXXX for non-ASCII. Saves to chrome.storage.local; opens results page.
+ * Prefer \uXXXX for non-ASCII. Saves to chrome.storage.local; opens "Sonu\u00e7lar\u0131m".
  */
 (function basvuruExtensionScrape() {
   'use strict';
@@ -19,11 +19,7 @@
     (globalThis.BasvuruStatus && globalThis.BasvuruStatus.YENIDEN_RE) ||
     /yeniden\s+(?:yay\u0131n|payla\u015f)/i;
   const PANEL_ID = 'basvuru-scrape-panel';
-  const PANEL_POS_KEY = 'basvuru-panel-pos';
-  const PANEL_EDGE_PX = 48;
-  const PAGE_WAIT_MS = 900;
-  const MAX_PAGES = 120;
-  const FEED_MAX = 8;
+  const MAX_PAGES = 500;
   const SCAN_KEEP_OPEN =
     'Tarama bitene kadar bu sekmeyi a\u00e7\u0131k tut ve ba\u015fka sekmeye ge\u00e7me.';
   const CREDIT_NAME = 'Geli\u015ftiren: Bora Ata T\u00fcrko\u011flu';
@@ -151,6 +147,33 @@
     });
   }
 
+  /**
+   * Sleep that ends as soon as the page changes (plus one short tick so the whole
+   * update lands). `ms` is the longest wait, so callers must limit loops by time, not count.
+   */
+  async function waitForDom(ms) {
+    let mo = null;
+    let done = false;
+    const changed = new Promise((resolve) => {
+      mo = new MutationObserver(() => resolve(true));
+      mo.observe(getScrapeDoc().body || getScrapeDoc(), { childList: true, subtree: true, characterData: true });
+    });
+    const until = Date.now() + ms;
+    try {
+      const ticks = (async () => {
+        while (!done && Date.now() < until) await sleep(Math.min(100, Math.max(1, until - Date.now())));
+        return false;
+      })();
+      if (await Promise.race([changed, ticks])) {
+        ticks.catch(() => {});
+        await sleep(15);
+      }
+    } finally {
+      done = true;
+      mo.disconnect();
+    }
+  }
+
   function ymd(date) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -240,6 +263,11 @@
     return { location: s || null, workType };
   }
 
+  function canonicalText(text) {
+    const S = globalThis.BasvuruStatus;
+    return S && S.canonicalText ? S.canonicalText(text) : String(text == null ? '' : text);
+  }
+
   function isMetaLeaf(t) {
     if (!t) return true;
     return (
@@ -247,7 +275,7 @@
       /yay\u0131nla(?:d\u0131|nd\u0131)/i.test(t) ||
       /payla\u015ft\u0131/i.test(t) ||
       /\u00f6zge\u00e7mi\u015f|cv[\u2019']?y[i\u0131]\s+g[o\u00f6]ster|cv\s+indirildi|resume\s+downloaded/i.test(t) ||
-      /ba\u015fvuru(?:nuz)?\s+g\u00f6r\u00fcnt\u00fclendi/i.test(t) ||
+      /ba\u015fvuru(?:nuz)?\s+g\u00f6r\u00fcnt\u00fclendi|application\s+(?:viewed|sent|submitted)/i.test(t) ||
       /g\u00f6r\u00fcnt\u00fclenmeden|bak\u0131lmadan/i.test(t) ||
       t.includes(CLOSED_PHRASE) ||
       /no longer (accepting|taking) applications/i.test(t) ||
@@ -507,10 +535,10 @@
     // Prefer this row's text only — never a parent that spans multiple job cards.
     let blob = '';
     if (row) {
-      blob = (row.innerText || '').replace(/\s+/g, ' ').trim();
+      blob = canonicalText(row.innerText).replace(/\s+/g, ' ').trim();
     }
     if (!blob) {
-      blob = (a.innerText || '').replace(/\s+/g, ' ').trim();
+      blob = canonicalText(a.innerText).replace(/\s+/g, ' ').trim();
     }
 
     const statusLeaves = collectStatusLeaves(row || a);
@@ -529,7 +557,7 @@
     // SDUI: title / "company \u00b7 location" / applied / posted are separate leaf texts
     const leafRoot = row || a;
     const leaves = [...leafRoot.querySelectorAll('div,span,p')]
-      .map((el) => (el.innerText || '').replace(/\s+/g, ' ').trim())
+      .map((el) => canonicalText(el.innerText).replace(/\s+/g, ' ').trim())
       .filter(Boolean);
     const uniqLeaves = [];
     for (const t of leaves) {
@@ -543,6 +571,7 @@
           !isMetaLeaf(t) &&
           t.length > 2
       ) || null;
+    if (jobTitle && globalThis.BasvuruStatus) jobTitle = globalThis.BasvuruStatus.cleanJobTitle(jobTitle);
 
     // Prefer a separator line that does not start with the job title (parent nodes often mash both).
     const sepLines = uniqLeaves.filter((t) => hasCompanySep(t) && !isMetaLeaf(t));
@@ -591,7 +620,7 @@
       blob.match(/(\d+\s+(?:dakika|saat|g\u00fcn|hafta|ay|y\u0131l)\s+\u00f6nce(?:\s+ba\u015fvurdu)?)/i);
 
     let appliedAt = signals && signals.appliedAt ? signals.appliedAt : null;
-    if (!appliedAt && appliedM) appliedAt = appliedM[1].replace(/\s+/g, ' ').trim();
+    if (!signals && appliedM) appliedAt = appliedM[1].replace(/\s+/g, ' ').trim();
 
     let publishedAt = signals ? signals.publishedAt : null;
     let postingStatus = signals ? signals.postingStatus : null;
@@ -731,8 +760,38 @@
     );
   }
 
+  /**
+   * Only list-level controls may be clicked. A button inside a job row opens the
+   * "Aşamayı değiştir / Arşivle / Sil" menu, so rows, menus and page chrome are off limits.
+   */
+  function isClickableListControl(el) {
+    if (!el || !el.closest) return false;
+    if (getScrapeDoc().querySelector('main') && !el.closest('main')) return false;
+    if (el.closest('#' + PANEL_ID + ', [role="menu"], [role="dialog"], [popover]')) return false;
+    if (el.closest('[role="row"], tr, li[data-job-id], a[href*="/jobs/view/"]')) return false;
+    if (el.getAttribute('aria-haspopup') || el.getAttribute('aria-expanded') != null) return false;
+    // Nearest ancestor holding any job link: one job = still inside that job's row.
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const ids = new Set();
+      n.querySelectorAll('a[href*="/jobs/view/"]').forEach((a) => ids.add(jobIdFromHref(a.href)));
+      if (ids.size > 1) return true;
+      if (ids.size === 1) return jobLinksOnPage().length === 1 && !!el.closest('nav, [class*="pagination" i], [data-testid*="pagination" i]');
+    }
+    return true;
+  }
+
+  /**
+   * The page buttons come after the last job row. The "\u2190" next to the page title is also
+   * labelled "Geri" but leaves the tracker, so anything above the list is not pagination.
+   */
+  function isBelowList(el) {
+    const last = jobLinksOnPage().slice(-1)[0];
+    return !!last && !!(last.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+
   /** All clickable pagination-like controls (button, a, [role=button]). */
   function collectPaginationControls() {
+    const P = globalThis.BasvuruTrackerPaginate;
     const root = getScrapeDoc();
     const nodes = [
       ...root.querySelectorAll('button'),
@@ -746,11 +805,14 @@
       if (seen.has(el)) continue;
       seen.add(el);
       const { aria, text, label } = buttonLabelParts(el);
+      if (!P || !P.isPaginationCandidate(aria, text, el.getAttribute('data-testid'))) continue;
+      if (!isBelowList(el) || !isClickableListControl(el)) continue;
       out.push({
         el: el,
         label: label,
         text: text,
         aria: aria,
+        testId: el.getAttribute('data-testid') || '',
         disabled: isControlDisabled(el),
         ariaDisabled: el.getAttribute('aria-disabled'),
       });
@@ -759,18 +821,11 @@
   }
 
   function findPrevPageButton(includeDisabled) {
-    const buttons = collectPaginationControls();
+    const P = globalThis.BasvuruTrackerPaginate;
     return (
-      buttons.find((c) => {
-        if (!includeDisabled && c.disabled) return false;
-        const either = c.label || c.text;
-        return (
-          either === 'Geri' ||
-          c.text === 'Geri' ||
-          /^Previous$/i.test(either) ||
-          (either.length <= 10 && /^geri$/i.test(either))
-        );
-      }) || null
+      collectPaginationControls().find(
+        (c) => (includeDisabled || !c.disabled) && P.isPrevLabel(c.label, c.text)
+      ) || null
     );
   }
 
@@ -786,178 +841,75 @@
     return null;
   }
 
+  function scrollParentOf(el) {
+    for (let n = el && el.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (n.scrollHeight > n.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+    }
+    return null;
+  }
+
   /**
    * Scroll the job list (or window) to the bottom so LinkedIn mounts pagination / load-more.
    */
   async function scrollListToBottom() {
-    const root = getScrapeDoc();
-    const candidates = [
-      root.querySelector('.scaffold-layout__list'),
-      root.querySelector('.jobs-search-results-list'),
-      root.querySelector('[role="main"]'),
-      root.querySelector('.jobs-tracker'),
-      root.scrollingElement || root.documentElement,
-    ].filter(Boolean);
-
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      try {
-        if (typeof el.scrollTo === 'function') {
-          el.scrollTo({ top: el.scrollHeight || 999999, behavior: 'auto' });
-        } else {
-          el.scrollTop = el.scrollHeight || 999999;
-        }
-      } catch (_) {
-        try {
-          el.scrollTop = 999999;
-        } catch (_) {}
-      }
-    }
-    try {
-      window.scrollTo(0, document.body.scrollHeight || 999999);
-    } catch (_) {}
+    // Last row first, containers after: the page buttons mount only at the very bottom,
+    // and scrolling back to the row would leave that position.
     const lastLink = jobLinksOnPage().slice(-1)[0];
-    if (lastLink && typeof lastLink.scrollIntoView === 'function') {
-      try {
-        lastLink.scrollIntoView({ block: 'end', inline: 'nearest' });
-      } catch (_) {}
-    }
-    await sleep(500);
+    if (lastLink) lastLink.scrollIntoView({ block: 'end', inline: 'nearest' });
+    for (const el of getListRoots()) el.scrollTo({ top: el.scrollHeight, behavior: 'auto' });
+    window.scrollTo(0, document.body.scrollHeight);
+    await sleep(40);
   }
 
   /**
-   * Resolve next pagination action. Scroll + retry so controls that mount late are found.
+   * Resolve next pagination action. The page buttons mount late, so scroll and retry;
+   * a "load more" button counts only once the page buttons had time to appear.
    * Returns { el, type } or null.
    */
   async function resolveNextPagination(opts) {
     const P = globalThis.BasvuruTrackerPaginate;
-    const currentPage = getActivePageNumber();
     const attempts = (opts && opts.attempts) || 4;
-    const root = getScrapeDoc();
-
     for (let attempt = 0; attempt < attempts; attempt++) {
       await scrollListToBottom();
-
-      // Fast path: LinkedIn aria-labels (TR + EN), including labels that appear only after scroll.
-      const ariaSelectors = [
-        'button[aria-label="\u0130leri"]',
-        'button[aria-label="Ileri"]',
-        'button[aria-label="Next"]',
-        'button[aria-label="Sonraki"]',
-        'button[aria-label*="Next page" i]',
-        'button[aria-label*="next page" i]',
-        'button[aria-label*="Go to next" i]',
-        '[role="button"][aria-label="\u0130leri"]',
-        '[role="button"][aria-label="Next"]',
-        'a[aria-label="\u0130leri"]',
-        'a[aria-label="Next"]',
-      ];
-      for (let si = 0; si < ariaSelectors.length; si++) {
-        let el = null;
-        try {
-          el = root.querySelector(ariaSelectors[si]);
-        } catch (_) {
-          el = null;
+      const start = Date.now();
+      let last = null;
+      while (Date.now() - start < 1300) {
+        const action = P.pickPaginationAction(collectPaginationControls(), {
+          currentPage: getActivePageNumber(),
+          allowLoadMore: attempt >= Math.min(2, attempts - 1),
+        });
+        if (action) {
+          // Two equal reads in a row: the buttons of the previous page are gone.
+          const key = action.type + '|' + action.page + '|' + getActivePageNumber();
+          if (key === last) return { el: action.control.el, type: action.type, page: action.page };
+          last = key;
+          await sleep(40);
+          continue;
         }
-        if (el && !isControlDisabled(el)) {
-          return { el: el, type: 'next' };
-        }
+        last = null;
+        // Last page: the buttons are there and "next" is disabled. No point in waiting.
+        if (Date.now() - start > 400 && nextIsDisabled()) return null;
+        await waitForDom(150);
       }
-
-      // Numbered page: aria-label^="Sayfa " / "Page "
-      const want = currentPage != null ? currentPage + 1 : 2;
-      const pageAria = [
-        'button[aria-label="Sayfa ' + want + '"]',
-        'button[aria-label="Page ' + want + '"]',
-        'button[aria-label^="Sayfa ' + want + '"]',
-        'button[aria-label^="Page ' + want + '"]',
-        '[role="button"][aria-label="Sayfa ' + want + '"]',
-        '[role="button"][aria-label="Page ' + want + '"]',
-      ];
-      for (let pi = 0; pi < pageAria.length; pi++) {
-        let el = null;
-        try {
-          el = root.querySelector(pageAria[pi]);
-        } catch (_) {
-          el = null;
-        }
-        if (el && !isControlDisabled(el)) {
-          return { el: el, type: 'page', page: want };
-        }
-      }
-
-      // Load more
-      const loadMoreSel = [
-        'button[aria-label*="Daha fazla" i]',
-        'button[aria-label*="Show more" i]',
-        'button[aria-label*="Load more" i]',
-      ];
-      for (let li = 0; li < loadMoreSel.length; li++) {
-        let el = null;
-        try {
-          el = root.querySelector(loadMoreSel[li]);
-        } catch (_) {
-          el = null;
-        }
-        if (el && !isControlDisabled(el)) {
-          return { el: el, type: 'loadMore' };
-        }
-      }
-
-      const controls = collectPaginationControls();
-      let action = null;
-      if (P && P.pickPaginationAction) {
-        action = P.pickPaginationAction(controls, { currentPage: currentPage });
-      } else {
-        const next = controls.find(
-          (c) =>
-            !c.disabled &&
-            (c.label === '\u0130leri' ||
-              c.text === '\u0130leri' ||
-              /^Next$/i.test(c.label || '') ||
-              /^Next$/i.test(c.text || ''))
-        );
-        if (next) action = { type: 'next', control: next };
-      }
-
-      if (action && action.control && action.control.el) {
-        return { el: action.control.el, type: action.type, page: action.page };
-      }
-
-      // Fallback: classic İleri-only (matches scrape-console.js)
-      const buttons = [...root.querySelectorAll('button')];
-      const ileri = buttons.find((b) => {
-        if (isControlDisabled(b)) return false;
-        const aria = (b.getAttribute('aria-label') || '').trim();
-        const text = (b.textContent || '').replace(/\s+/g, ' ').trim();
-        const label = aria || text;
-        return (
-          label === '\u0130leri' ||
-          text === '\u0130leri' ||
-          label === 'Ileri' ||
-          /^Next$/i.test(label) ||
-          (label.length <= 10 && /leri$/i.test(label) && !/sayfa|Ana/i.test(label))
-        );
-      });
-      if (ileri) return { el: ileri, type: 'next' };
-
-      const pageBtn = findPageNumberButton(want);
-      if (pageBtn && !isControlDisabled(pageBtn)) {
-        return { el: pageBtn, type: 'page', page: want };
-      }
-
-      // Text-content load more (TR/EN)
-      const loadMoreText = buttons.find((b) => {
-        if (isControlDisabled(b)) return false;
-        const { label, text } = buttonLabelParts(b);
-        if (P && P.isLoadMoreLabel) return P.isLoadMoreLabel(label, text);
-        return /daha fazla|show more|load more/i.test(label || text);
-      });
-      if (loadMoreText) return { el: loadMoreText, type: 'loadMore' };
-
-      await sleep(450);
     }
     return null;
+  }
+
+  function nextIsDisabled() {
+    const P = globalThis.BasvuruTrackerPaginate;
+    return collectPaginationControls().some((c) => c.disabled && P.isNextLabel(c.label, c.text));
+  }
+
+  /** Labels of list-level buttons, shown when no page button was recognised. */
+  function describeListControls() {
+    const out = [];
+    for (const el of getScrapeDoc().querySelectorAll('main button, main [role="button"]')) {
+      if (!isBelowList(el) || !isClickableListControl(el)) continue;
+      const { label } = buttonLabelParts(el);
+      const t = (label || el.getAttribute('data-testid') || '?').slice(0, 24);
+      if (!out.includes(t)) out.push(t);
+    }
+    return out.slice(-8).join(' | ');
   }
 
   /**
@@ -1014,28 +966,10 @@
     return addedTotal;
   }
 
-  function paginationAnchor() {
-    const prev = findPrevPageButton(true);
-    return (prev && prev.el) || null;
-  }
-
-  function isNearPagination(el, anchor) {
-    if (!el || !anchor) return false;
-    let a = el;
-    for (let i = 0; i < 12 && a; i++, a = a.parentElement) {
-      if (a.contains(anchor)) return true;
-    }
-    let b = anchor;
-    for (let i = 0; i < 12 && b; i++, b = b.parentElement) {
-      if (b.contains(el)) return true;
-    }
-    return false;
-  }
-
   function isPageButtonCurrent(b) {
     if (!b) return false;
     return (
-      b.getAttribute('aria-current') === 'page' ||
+      /^(?:page|true)$/.test(b.getAttribute('aria-current') || '') ||
       b.getAttribute('aria-pressed') === 'true' ||
       b.getAttribute('aria-selected') === 'true' ||
       (b.className && /active|selected|current/i.test(String(b.className)))
@@ -1059,32 +993,14 @@
   }
 
   function getActivePageNumber() {
-    const root = getScrapeDoc();
-    const anchor = paginationAnchor();
-    const currentEls = [...root.querySelectorAll('[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]')];
-    for (const el of currentEls) {
-      if (anchor && !isNearPagination(el, anchor)) continue;
-      const n = pageNumberFromEl(el);
-      if (n != null) return n;
-    }
-    const buttons = [...root.querySelectorAll('button, [role="button"]')];
-    for (const b of buttons) {
-      if (anchor && !isNearPagination(b, anchor)) continue;
-      if (!isPageButtonCurrent(b)) continue;
-      const n = pageNumberFromEl(b);
-      if (n != null) return n;
-    }
-    if (anchor) {
-      let node = anchor;
-      for (let i = 0; i < 10 && node; i++, node = node.parentElement) {
-        const cur = node.querySelector('[aria-current="page"]');
-        if (cur) {
-          const n = pageNumberFromEl(cur);
-          if (n != null) return n;
-        }
-      }
-    }
-    return null;
+    const pages = collectPaginationControls().filter((c) => pageNumberFromEl(c.el) != null);
+    const marked = pages.find((c) => isPageButtonCurrent(c.el));
+    if (marked) return pageNumberFromEl(marked.el);
+    // No state attribute: the current page is the only number with its own background.
+    if (pages.length < 3) return null;
+    const bg = pages.map((c) => getComputedStyle(c.el).backgroundColor);
+    const odd = pages.filter((_, i) => bg.filter((x) => x === bg[i]).length === 1);
+    return odd.length === 1 ? pageNumberFromEl(odd[0].el) : null;
   }
 
   function firstJobHref() {
@@ -1092,13 +1008,11 @@
     return links[0] && links[0].href;
   }
 
-  /** Stable list fingerprint: page number + all job ids (not just first href). */
+  /** List fingerprint: the job ids. Empty while LinkedIn shows grey placeholders. */
   function listSignature() {
-    const ids = jobLinksOnPage()
+    return jobLinksOnPage()
       .map((a) => jobIdFromHref(a.href))
-      .filter(Boolean);
-    const active = getActivePageNumber();
-    return (active != null ? 'p' + active + ':' : 'p?:') + ids.join(',');
+      .join(',');
   }
 
   function progressPctForPage(page, collected, totalExpected) {
@@ -1139,7 +1053,8 @@
     return [
       root.querySelector('.scaffold-layout__list'),
       root.querySelector('.jobs-search-results-list'),
-      root.querySelector('[role="main"]'),
+      root.querySelector('main, [role="main"]'),
+      scrollParentOf(jobLinksOnPage()[0]),
       root.querySelector('.jobs-tracker'),
       root.scrollingElement || root.documentElement,
     ].filter(Boolean);
@@ -1338,7 +1253,7 @@
       if (d.hasJobLink) continue;
       if (H && H.isSkeletonRowDescriptor(d)) continue;
       if (!H && (d.skeletonChild || !d.looksLikeRow)) continue;
-      const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+      const text = canonicalText(el.innerText || el.textContent).replace(/\s+/g, ' ').trim();
       if (!text || text.length < 12) continue;
       const signals = P && P.parseTrackerRowText ? P.parseTrackerRowText(text) : null;
       const leaves = text
@@ -1416,7 +1331,7 @@
         // Or skeletons present (page mounted) — hydrate loop will scroll them in
         if (skel >= 3 && Date.now() - start > 800) return true;
       }
-      await sleep(280);
+      await waitForDom(280);
     }
     return jobLinksOnPage().length > 0 || countSkeletonRows() > 0;
   }
@@ -1454,7 +1369,18 @@
       }
     }
 
-    await scrollListToTop();
+    // Fast path: every row is already complete (dates included) in two reads in a row.
+    let ready = 0;
+    for (let i = 0; i < 6 && ready < 2; i++) {
+      const map = Object.create(null);
+      harvestLinksIntoMap(map, pageIndex);
+      const rows = H ? H.hydratedRows(map) : [];
+      const full = rows.length >= expected && !countSkeletonRows() && rows.every((r) => r.appliedAt && r.company);
+      ready = full ? ready + 1 : 0;
+      if (ready < 2) await (full ? sleep(40) : waitForDom(60));
+      else Object.assign(pageMap, map);
+    }
+    if (ready < 2) await scrollListToTop();
 
     while (Date.now() - start < timeoutMs) {
       throwIfScanAborted();
@@ -1506,7 +1432,7 @@
             el.scrollIntoView({ block: 'center', inline: 'nearest' });
           }
         } catch (_) {}
-        await sleep(70);
+        await waitForDom(70);
         harvestLinksIntoMap(pageMap, pageIndex);
         emitNewRows();
         const hNow = H ? H.hydratedCount(pageMap) : Object.keys(pageMap).length;
@@ -1580,13 +1506,13 @@
   /** Wait for list/page change using full job-id signature + optional page number. */
   async function waitForListChange(beforeSig, opts) {
     const expectPage = opts && opts.expectPage != null ? opts.expectPage : null;
-    await sleep(PAGE_WAIT_MS);
-    for (let i = 0; i < 16; i++) {
+    const start = Date.now();
+    while (Date.now() - start < 6750) {
       const sig = listSignature();
       const active = getActivePageNumber();
       if (beforeSig && sig && sig !== beforeSig) return true;
       if (expectPage != null && active === expectPage) return true;
-      await sleep(350);
+      await waitForDom(150);
     }
     return false;
   }
@@ -1602,7 +1528,10 @@
 
   function ensureAppliedTab() {
     const radios = [...getScrapeDoc().querySelectorAll('[role="radio"], button, a')];
-    const tab = radios.find((el) => /^Ba\u015fvuruldu/i.test((el.textContent || '').trim()));
+    // English needs the exact chip text: rows also start with "Applied 2w ago".
+    const tab = radios.find((el) =>
+      /^(?:Ba\u015fvuruldu|Applied(?:\s*[\u00b7\u2022:(\-]?\s*\d[\d.,]*\)?)?$)/i.test((el.textContent || '').trim())
+    );
     if (tab && tab.getAttribute('aria-checked') !== 'true' && !tab.checked) {
       tab.click();
       return true;
@@ -1636,6 +1565,40 @@
     return { stop: false, reason: null, inRangeRows: pageRows || [] };
   }
 
+  /**
+   * Go back to page 1: one click on "1", otherwise "Geri" step by step.
+   * Page 1 has no enabled "Geri". Clicking "1" there only reloads the list, so never repeat it.
+   * @returns {Promise<boolean>} false when the list is still on a later page
+   */
+  async function goToFirstPage() {
+    for (let step = 0; step < MAX_PAGES; step++) {
+      throwIfScanAborted();
+      let controls = [];
+      for (let poll = 0; poll < 20 && !controls.length; poll++) {
+        if (poll % 5 === 0) await scrollListToBottom();
+        else await sleep(150);
+        controls = collectPaginationControls();
+      }
+      const prev = findPrevPageButton(false);
+      const active = getActivePageNumber();
+      if (active === 1 || (active == null && !prev)) {
+        await scrollListToTop();
+        return true;
+      }
+      const first = findPageNumberButton(1);
+      const target = first || (prev && prev.el);
+      if (!target) return false;
+      const beforeSig = listSignature();
+      target.click();
+      if (!(await waitForListChange(beforeSig))) return false;
+      if (first) {
+        await scrollListToTop();
+        return true;
+      }
+    }
+    return false;
+  }
+
   async function scrapeDomPages(hooks) {
     const { onStatus, onItem, cutoff, now } = hooks;
     const H = hydrateApi();
@@ -1667,11 +1630,14 @@
       return { rows: [], scanStats };
     }
 
+    await goToFirstPage();
+
     const all = [];
     const seen = new Set();
     let page = 0;
     let stagnant = 0;
     let previousSig = null;
+    let outsidePages = 0;
     const incompletePages = [];
 
     while (page < MAX_PAGES) {
@@ -1893,8 +1859,11 @@
       });
       await yieldUi();
 
+      // The tracker sorts by posting date, so old applications can sit between recent ones.
+      // Stop only after two whole pages in a row are outside the range.
       const ageStop = pageAgeStopDecision(pageResult.rows, cutoff, now);
-      if (ageStop.stop) {
+      outsidePages = ageStop.stop && ageStop.inRangeCount === 0 ? outsidePages + 1 : 0;
+      if (outsidePages >= 2) {
         scanStats.endReason = 'outside_range';
         onStatus(
           'Se\u00e7ilen zaman aral\u0131\u011f\u0131n\u0131n sonuna gelindi \u00b7 tarama bitiyor \u00b7 ' +
@@ -1946,6 +1915,7 @@
         if (!retry || !retry.el) {
           // Last page: never flag solely because remaining chip gap (may be duplicates in LI count)
           scanStats.endReason = 'no_next_button';
+          scanStats.controls = describeListControls();
           break;
         }
         nextAction = retry;
@@ -2122,9 +2092,7 @@
       parseDomCard,
       resolveNextPagination,
       isControlDisabled,
-      findPrevPageButton,
-      findPageNumberButton,
-      scrollListToTop,
+      goToFirstPage,
     });
   }
 
@@ -2419,6 +2387,7 @@
     const label = q(panel, '#basvuru-scrape-phase');
     const U = globalThis.BasvuruScrapePanelUi;
     if (label) label.textContent = U && U.phaseLabel ? U.phaseLabel(phase) : (phase || '');
+    if (U && U.setJokes) U.setJokes(panel, phase === 'scanning');
   }
 
   function eachStopButton(fn) {
@@ -2568,18 +2537,10 @@
     if (idleMini) idleMini.textContent = 'Haz\u0131r';
     var keepOpenEl = inner.querySelector('#basvuru-scrape-keepopen');
     if (keepOpenEl) keepOpenEl.textContent = SCAN_KEEP_OPEN;
-    var feedEmptyHost = inner.querySelector('#basvuru-scrape-feed');
-    if (feedEmptyHost) {
-      var feedEmpty = document.createElement('p');
-      feedEmpty.className = 'bsp-feed-empty';
-      feedEmpty.textContent = 'Tarama ba\u015flay\u0131nca okunan ba\u015fvurular burada g\u00f6r\u00fcnecek.';
-      feedEmptyHost.append(feedEmpty);
-    }
     if (U && U.watchHostTheme) U.watchHostTheme(panel, document);
     ensureStopButton(panel);
     document.documentElement.appendChild(panel);
-    restorePanelPosition(panel);
-    makePanelDraggable(panel);
+    if (U && U.layoutPanel) U.layoutPanel(panel);
     return panel;
   }
 
@@ -2593,7 +2554,7 @@
     btn.type = 'button';
     btn.className = 'bsp-results';
     btn.hidden = true;
-    btn.textContent = 'Sonu\u00e7lara git';
+    btn.textContent = 'Sonu\u00e7lar\u0131m';
     actions.insertBefore(btn, startBtn);
   }
 
@@ -2602,88 +2563,11 @@
     return U && U.panelCss ? U.panelCss() : '';
   }
 
-  function readStoredPanelPos() {
-    try {
-      const raw = sessionStorage.getItem(PANEL_POS_KEY);
-      if (!raw) return null;
-      const pos = JSON.parse(raw);
-      if (!pos || typeof pos.left !== 'number' || typeof pos.top !== 'number') return null;
-      return pos;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function clampPanelPos(left, top, width) {
-    const vw = window.innerWidth || document.documentElement.clientWidth || 800;
-    const vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    return {
-      left: Math.min(vw - PANEL_EDGE_PX, Math.max(PANEL_EDGE_PX - width, left)),
-      top: Math.min(Math.max(0, vh - PANEL_EDGE_PX), Math.max(0, top)),
-    };
-  }
-
-  function applyPanelPos(panel, left, top) {
-    const rect = panel.getBoundingClientRect();
-    const pos = clampPanelPos(left, top, rect.width || 410);
-    const set = (prop, value) => {
-      if (panel.style && panel.style.setProperty) panel.style.setProperty(prop, value, 'important');
-    };
-    set('left', pos.left + 'px');
-    set('top', pos.top + 'px');
-    set('right', 'auto');
-    set('bottom', 'auto');
-    return pos;
-  }
-
-  function restorePanelPosition(panel) {
-    const stored = readStoredPanelPos();
-    if (!stored) return;
-    applyPanelPos(panel, stored.left, stored.top);
-  }
-
-  function makePanelDraggable(panel) {
-    const head = q(panel, '.bsp-head');
-    if (!head) return;
-    let dragging = false;
-    let startX = 0;
-    let startY = 0;
-    let origLeft = 0;
-    let origTop = 0;
-    let pointerId = null;
-    head.addEventListener('pointerdown', (e) => {
-      if (e.button != null && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
-      const rect = panel.getBoundingClientRect();
-      dragging = true;
-      pointerId = e.pointerId;
-      startX = e.clientX;
-      startY = e.clientY;
-      origLeft = rect.left;
-      origTop = rect.top;
-      panel.classList.add('bsp-dragging');
-      try {
-        head.setPointerCapture(e.pointerId);
-      } catch (_) {}
-      e.preventDefault();
-    });
-    head.addEventListener('pointermove', (e) => {
-      if (!dragging || (pointerId != null && e.pointerId !== pointerId)) return;
-      applyPanelPos(panel, origLeft + (e.clientX - startX), origTop + (e.clientY - startY));
-    });
-    const up = (e) => {
-      if (!dragging || (pointerId != null && e.pointerId !== pointerId)) return;
-      dragging = false;
-      pointerId = null;
-      panel.classList.remove('bsp-dragging');
-      const rect = panel.getBoundingClientRect();
-      const pos = applyPanelPos(panel, rect.left, rect.top);
-      try {
-        sessionStorage.setItem(PANEL_POS_KEY, JSON.stringify(pos));
-      } catch (_) {}
-    };
-    head.addEventListener('pointerup', up);
-    head.addEventListener('pointercancel', up);
+  /** "Sonu\u00e7lar\u0131m" opens inside LinkedIn; a tab is only the fallback. */
+  function openResults() {
+    const view = globalThis.BasvuruResultsView;
+    if (view) view.open();
+    else chrome.runtime.sendMessage({ type: 'basvuru-open-results-tab' }).catch(() => {});
   }
 
   function wirePanel(panel) {
@@ -2695,14 +2579,13 @@
       if (existingResults && !existingResults.dataset.clickWired) {
         existingResults.dataset.clickWired = '1';
         existingResults.onclick = () => {
-          chrome.runtime.sendMessage({ type: 'basvuru-open-results' }).catch(() => {});
+          openResults();
         };
       }
       return;
     }
     panel.dataset.wired = '1';
     const rangeEl = q(panel, '#basvuru-scrape-range');
-    const feedItems = [];
 
     function liveUi() {
       const p = document.getElementById(PANEL_ID) || panel;
@@ -2711,7 +2594,6 @@
         panel: p,
         statusEl: q(p, '#basvuru-scrape-status'),
         barEl: q(p, '#basvuru-scrape-bar'),
-        feedEl: q(p, '#basvuru-scrape-feed'),
         startBtn: q(p, '#basvuru-scrape-start'),
         resultsBtn: q(p, '#basvuru-scrape-results'),
         closeBtn: q(p, '#basvuru-scrape-close'),
@@ -2736,10 +2618,6 @@
       ui.resultsBtn.hidden = !shouldShowGoToResults(state);
     }
 
-    async function openResultsPage() {
-      await chrome.runtime.sendMessage({ type: 'basvuru-open-results' });
-    }
-
     chrome.storage.local.get(STORAGE_RANGE, (data) => {
       const id = data[STORAGE_RANGE] || '1y';
       const ui = liveUi();
@@ -2758,6 +2636,8 @@
       ui.barEl.style.width = n + '%';
       const prog = q(ui.panel, '#basvuru-scrape-progress');
       if (prog) prog.setAttribute('aria-valuenow', String(Math.round(n)));
+      const pctEl = q(ui.panel, '#basvuru-scrape-pct');
+      if (pctEl) pctEl.textContent = '%' + Math.round(n);
     }
     function setKeepOpenVisible(on) {
       const ui = liveUi();
@@ -2837,32 +2717,6 @@
       var pct = meta && meta.pct != null ? meta.pct : message && message.pct != null ? message.pct : null;
       if (pct != null) setBar(pct);
     }
-    function pushFeed(row) {
-      if (suppressScanStatus || (activeScanToken && activeScanToken !== scanGeneration)) return;
-      const ui = liveUi();
-      if (!ui || !ui.feedEl) return;
-      feedItems.unshift(row);
-      if (feedItems.length > FEED_MAX) feedItems.length = FEED_MAX;
-      const feed = ui.feedEl;
-      feed.replaceChildren();
-      for (let i = 0; i < feedItems.length; i++) {
-        const r = feedItems[i];
-        const wrap = document.createElement('div');
-        wrap.className = 'bsp-row';
-        const co = document.createElement('div');
-        co.className = 'bsp-co';
-        co.textContent = r.company || '\u2014';
-        const jt = document.createElement('div');
-        jt.className = 'bsp-jt';
-        jt.textContent = r.jobTitle || '\u2014';
-        const when = document.createElement('div');
-        when.className = 'bsp-when';
-        when.textContent = r.appliedAt || '\u00a0';
-        wrap.append(co, jt, when);
-        feed.append(wrap);
-      }
-    }
-
     const closeBtn = q(panel, '#basvuru-scrape-close');
     if (closeBtn) closeBtn.onclick = () => {
       dismissPanel(document.getElementById(PANEL_ID));
@@ -2880,7 +2734,8 @@
       if (ui0.rangeEl) ui0.rangeEl.value = rangeId;
 
       // Fresh load = page 1. Avoid old go-to-page-1 click retries.
-      if (!fromAutostart) {
+      // The console version lives only in the open page, so it must not reload it.
+      if (!fromAutostart && !globalThis.BASVURU_KONSOL) {
         suppressScanStatus = false;
         chrome.storage.local.set({ [STORAGE_AUTOSTART]: true, [STORAGE_RANGE]: rangeId });
         setKeepOpenVisible(true);
@@ -2899,16 +2754,12 @@
       const scanToken = beginScanGeneration();
       setStopVisible(true);
       setGoToResultsVisible({ scanning: true, hasSnapshot: false });
-      feedItems.length = 0;
-      const feedEl = ui0.feedEl;
-      if (feedEl) feedEl.replaceChildren();
       setBar(0);
       setKeepOpenVisible(true);
       chrome.storage.local.set({ [STORAGE_RANGE]: rangeId });
       try {
         const snapshot = await runScrape({
           onStatus: setStatus,
-          onItem: pushFeed,
           rangeId,
           scanToken: scanToken,
         });
@@ -2942,12 +2793,11 @@
             'Tamamland\u0131 \u00b7 ' + modePrefix + ' \u00b7 ' + n + ' ba\u015fvuru. Sonu\u00e7lar haz\u0131r.';
         }
         if (reasonNote) doneMsg += ' \u00b7 ' + reasonNote;
+        if (incompleteMsg && ss.controls) doneMsg += ' \u00b7 d\u00fc\u011fmeler: ' + ss.controls;
         setStatus(doneMsg, { pct: 100, count: n, totalExpected: totalExp, mode });
         setPanelPhase(document.getElementById(PANEL_ID) || panel, 'done');
         setGoToResultsVisible({ scanning: false, hasSnapshot: true });
-        try {
-          await openResultsPage();
-        } catch (_) {}
+        openResults();
         const ui1 = liveUi();
         if (ui1 && ui1.startBtn) {
           ui1.startBtn.disabled = false;
@@ -2986,7 +2836,7 @@
     if (resultsBtn) {
       resultsBtn.dataset.clickWired = '1';
       resultsBtn.onclick = () => {
-        openResultsPage().catch(() => {});
+        openResults();
       };
     }
     window.__basvuruStartScrape = startScrape;

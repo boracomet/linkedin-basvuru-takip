@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><title>Görüldü mü?</title>
+<path d="M32 0H76L104 28V120A8 8 0 0 1 96 128H32A8 8 0 0 1 24 120V8A8 8 0 0 1 32 0Z" fill="#f7c44a"/>
+<path d="M76 0L104 28H82A6 6 0 0 1 76 22Z" fill="#c98a0c"/>
+<path d="M6 68Q64 -8 122 68Q64 144 6 68Z" fill="#fff" stroke="#004182" stroke-width="11" stroke-linejoin="round"/>
+<circle cx="76" cy="68" r="23" fill="#0a66c2"/>
+<circle cx="84" cy="60" r="8" fill="#fff"/>
+</svg>

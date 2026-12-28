@@ -414,7 +414,12 @@
 
   function pickAppliedAt(obj, insightBlob, now) {
     var text = pickString(obj, ['appliedAt', 'appliedAtText', 'listedAtText', 'relativeAppliedAt']);
-    if (text && /\u00f6nce|ago/i.test(text)) return text.replace(/\s+/g, ' ').trim();
+    var Parse = root.BasvuruTrackerParse;
+    var ageOf = Parse && Parse.pickAppliedAge ? Parse.pickAppliedAge : function () { return null; };
+    if (text && ageOf(text)) return ageOf(text);
+    // The row's own "ba\u015fvurdu" text beats listedAt, which is the posting date.
+    var fromInsight = insightBlob ? ageOf(insightBlob) : null;
+    if (fromInsight && /ba\u015fvurdu/i.test(fromInsight) && typeof obj.appliedAt !== 'number') return fromInsight;
     var ms =
       obj.appliedAt != null && typeof obj.appliedAt === 'number'
         ? obj.appliedAt
@@ -425,11 +430,7 @@
       var rel = relativeFromMs(ms, now);
       if (rel) return rel + ' ba\u015fvurdu';
     }
-    if (insightBlob) {
-      var m = insightBlob.match(/(\d+\s+(?:dakika|saat|g\u00fcn|hafta|ay|y\u0131l)\s+\u00f6nce(?:\s+ba\u015fvurdu)?)/i);
-      if (m) return m[1].replace(/\s+/g, ' ').trim();
-    }
-    return text || null;
+    return fromInsight || text || null;
   }
 
   function allowedLogoUrl(url) {

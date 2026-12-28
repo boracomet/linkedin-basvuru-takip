@@ -460,29 +460,18 @@
   }
 
   async function returnToFirstPage(deps, fp1, ctx) {
-    var ids = currentIds(deps);
-    if (overlap(ids, fp1.jobIds) >= Math.min(3, fp1.jobIds.length)) return;
-    var btn = (deps.findPageNumberButton && deps.findPageNumberButton(1)) || (deps.findPrevPageButton && deps.findPrevPageButton(false));
-    if (!btn) return;
-    throwIfAborted(ctx);
+    var need = Math.min(3, fp1.jobIds.length);
+    var onFirst = function (ids) {
+      return overlap(ids, fp1.jobIds) >= need;
+    };
+    if (onFirst(currentIds(deps))) return true;
     try {
-      btn.click();
-    } catch (_) {
-      return;
-    }
-    await waitForIds(
-      deps,
-      function (now) {
-        return overlap(now, fp1.jobIds) >= Math.min(3, fp1.jobIds.length);
-      },
-      6000,
-      ctx
-    );
-    try {
-      if (deps.scrollListToTop) await deps.scrollListToTop();
+      if (!(await deps.goToFirstPage())) return false;
     } catch (err) {
       if (isAbortError(err)) throw err;
+      return false;
     }
+    return !!(await waitForIds(deps, onFirst, 6000, ctx));
   }
 
   /**
@@ -598,7 +587,7 @@
         plan = A.detectPaginationPlan(templateOf(nx.match.entry), { pageIndex: nx.pageIndex, pageSize: 10 });
       }
     }
-    if (clicked) await returnToFirstPage(deps, fp1, ctx);
+    if (clicked && !(await returnToFirstPage(deps, fp1, ctx))) log.notes.push('could not return to page 1');
 
     if (!chosen) return finishIfLive({ ok: false, reason: 'no_capture', rows: [] });
     if (!plan || !plan.supported) {

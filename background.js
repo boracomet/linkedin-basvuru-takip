@@ -1,12 +1,13 @@
 'use strict';
 
 /**
- * Opens the results page, and mounts the LinkedIn scan panel without starting a scan.
+ * Opens "Sonuçlarım" inside LinkedIn, and mounts the LinkedIn scan panel without starting a scan.
  * Navigation stays here so closing the popup cannot drop the tab update.
  */
 
 const TARGET_URL = 'https://www.linkedin.com/jobs-tracker/?stage=applied';
 const STORAGE_OPEN_PANEL = 'basvuruOpenPanel';
+const STORAGE_OPEN_RESULTS = 'basvuruOpenResults';
 const STORAGE_AUTOSTART = 'basvuruAutostart';
 const OPEN_MSG = 'basvuru-open-panel';
 
@@ -19,6 +20,8 @@ const SCRAPE_FILES = [
   'tracker-rsc.js',
   'tracker-api.js',
   'tracker-api-runner.js',
+  'festive.js',
+  'festive.js',
   'scrape-panel-ui.js',
   'scrape.js',
 ];
@@ -130,19 +133,41 @@ async function openScanPanel(tabId) {
   return { ok: true, navigating: true };
 }
 
+function openResultsTab() {
+  return chrome.tabs.create({ url: chrome.runtime.getURL('results.html') });
+}
+
+async function pingResults(tabId) {
+  try {
+    const res = await chrome.tabs.sendMessage(tabId, { type: 'basvuru-open-results-view' });
+    return !!(res && res.ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+/** In the LinkedIn tab the user is on, else in a new LinkedIn tab. */
+async function openResults(tabId) {
+  const tab = tabId ? await chrome.tabs.get(tabId) : null;
+  if (!tab || classifyLinkedIn(tab.url) === 'other') {
+    await chrome.storage.local.set({ [STORAGE_OPEN_RESULTS]: true });
+    return chrome.tabs.create({ url: TARGET_URL });
+  }
+  if (await pingResults(tabId)) return;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['results-view.js'] });
+  } catch (_) {}
+  if (!(await pingResults(tabId))) return openResultsTab();
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || !msg.type) return;
-  if (msg.type === 'basvuru-open-results') {
-    const url = chrome.runtime.getURL('results.html');
-    chrome.tabs
-      .create({ url: url })
-      .then(() => sendResponse({ ok: true }))
-      .catch((err) =>
-        sendResponse({
-          ok: false,
-          error: String(err && err.message ? err.message : err),
-        })
-      );
+  if (msg.type === 'basvuru-open-results' || msg.type === 'basvuru-open-results-tab') {
+    const job = msg.type === 'basvuru-open-results' ? openResults(msg.tabId) : openResultsTab();
+    job.then(
+      () => sendResponse({ ok: true }),
+      (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })
+    );
     return true;
   }
   if (msg.type !== 'basvuru-open-panel-request') return;

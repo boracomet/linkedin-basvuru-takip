@@ -31,7 +31,8 @@
     if (/aria-label/i.test(either)) return false;
     // Short "…ileri" labels (LinkedIn sometimes uses icon+İleri)
     if (either.length <= 14 && /ileri$/i.test(either) && !/sayfa|ana/i.test(either)) return true;
-    if (/^go to next/i.test(either)) return true;
+    if (/^(?:go to|view|show)\s+(?:the\s+)?next(?:\s+page)?$/i.test(either)) return true;
+    if (/^sonraki\s+sayfa(?:ya|y\u0131)?(?:\s+(?:git|g\u00f6ster|g\u00f6r\u00fcnt\u00fcle))?$/i.test(either)) return true;
     return false;
   }
 
@@ -54,14 +55,35 @@
     return false;
   }
 
+  /** Whole label only: a row's menu button is also called "Daha fazla ...". */
   function isLoadMoreLabel(label, text) {
-    var either = normLabel(label || text);
-    if (!either) return false;
+    return [normLabel(label), normLabel(text)].some(function (s) {
+      return (
+        /^daha fazla (?:sonu\u00e7 |ilan |i\u015f ilan\u0131 )?(?:g[o\u00f6]ster|y[u\u00fc]kle)$/i.test(s) ||
+        /^(?:show|load|see) more(?: (?:results|jobs))?$/i.test(s)
+      );
+    });
+  }
+
+  function isNextTestId(id) {
+    return /pagination/i.test(id || '') && /next/i.test(id);
+  }
+
+  function isPrevLabel(label, text) {
+    return [normLabel(label), normLabel(text)].some(function (s) {
+      return /^(?:geri|\u00f6nceki(?: sayfa)?|previous(?: page)?)$/i.test(s);
+    });
+  }
+
+  /** Cheap label check before any DOM walk; everything else is never clicked. */
+  function isPaginationCandidate(label, text, testId) {
     return (
-      /daha fazla (sonu\u00e7 )?g[oö]ster/i.test(either) ||
-      /show more( results)?/i.test(either) ||
-      /load more/i.test(either) ||
-      /see more( results)?/i.test(either)
+      /pagination/i.test(testId || '') ||
+      isNextLabel(label, text) ||
+      isPrevLabel(label, text) ||
+      isLoadMoreLabel(label, text) ||
+      /^(?:(?:sayfa|page)\s*)?\d{1,4}$/i.test(normLabel(label)) ||
+      /^(?:(?:sayfa|page)\s*)?\d{1,4}$/i.test(normLabel(text))
     );
   }
 
@@ -80,7 +102,7 @@
     for (i = 0; i < list.length; i++) {
       c = list[i];
       if (isDisabledFlag(c)) continue;
-      if (isNextLabel(c.label, c.text)) return { type: 'next', control: c };
+      if (isNextLabel(c.label, c.text) || isNextTestId(c.testId)) return { type: 'next', control: c };
     }
 
     var cur = opts.currentPage != null ? Number(opts.currentPage) : null;
@@ -100,7 +122,7 @@
       }
     }
 
-    for (i = 0; i < list.length; i++) {
+    for (i = 0; opts.allowLoadMore !== false && i < list.length; i++) {
       c = list[i];
       if (isDisabledFlag(c)) continue;
       if (isLoadMoreLabel(c.label, c.text)) return { type: 'loadMore', control: c };
@@ -153,6 +175,8 @@
     isNextLabel: isNextLabel,
     isPageNumberLabel: isPageNumberLabel,
     isLoadMoreLabel: isLoadMoreLabel,
+    isPrevLabel: isPrevLabel,
+    isPaginationCandidate: isPaginationCandidate,
     pickPaginationAction: pickPaginationAction,
     controlsFromHtmlFixture: controlsFromHtmlFixture,
   };

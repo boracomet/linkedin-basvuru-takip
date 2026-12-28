@@ -29,6 +29,9 @@
  * ait olduğu anlaşılınca (iş kimliği bağlantısı, seçili kartla uyum, farklı firma/metin
  * ya da süre aşımı) gösterilir. Eski panel önceki iş kimliğini gösteriyorsa beklenir.
  *
+ * v1.5.0: işaretler artık LinkedIn'in içinde de durur (job-marks.js): listedeki kartlarda etiket,
+ * açık ilanda başlığın altında bant. Bant yerleşemezse bu dosyadaki yüzen kart görünür.
+ *
  * Hata ayıklama: localStorage.btDebug = '1'
  */
 (function basvuruFloatBadge() {
@@ -49,52 +52,60 @@
     ':host { all: initial; }',
     '.bt-wrap { position: fixed; right: 20px; bottom: 72px; z-index: 2147483000; display: flex; flex-direction: column; align-items: flex-end;',
     '  font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }',
-    '.bt-card { position: relative; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; max-width: 360px; min-width: 240px;',
-    '  margin: 0; padding: 12px 36px 12px 12px; border: 1px solid #E0B100; border-left: 6px solid #F5B700; border-radius: 10px;',
-    '  background: #FFF7CC; color: #4A3700; box-shadow: 0 6px 24px rgba(0,0,0,.22); cursor: pointer; text-align: left;',
-    '  font: inherit; font-size: 14px; line-height: 19px; }',
-    '.bt-card:hover { background: #FFF1A8; }',
-    '.bt-card:focus-visible, .bt-min:focus-visible, .bt-pill:focus-visible, .bt-x:focus-visible { outline: 2px solid #0A66C2; outline-offset: 2px; }',
-    '.bt-ico { flex: 0 0 auto; width: 22px; height: 22px; color: #B07D00; margin-top: 1px; }',
+    ':host { --fg: #7a4b00; --bg: #fff; --bar: #e0a100; --ink: #191919; --sub: #5e5e5e; --bd: #d6dbe0; --soft: #fff4e0; --link: #0a66c2; }',
+    ':host([data-tone="job"]) { --fg: #17663a; --bar: #1f8a4c; --soft: #e7f6ec; }',
+    ':host([data-dark]) { --fg: #ffd58a; --bg: #1d2226; --ink: #f1f3f5; --sub: #b0b7bf; --bd: #38434f; --soft: #33291a; --link: #71b7fb; }',
+    ':host([data-dark][data-tone="job"]) { --fg: #9be3b0; --soft: #17301f; }',
+    '.bt-card { position: relative; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; width: 340px; max-width: calc(100vw - 40px);',
+    '  margin: 0; padding: 14px 40px 14px 14px; border: 1px solid var(--bd); border-left: 4px solid var(--bar); border-radius: 10px;',
+    '  background: var(--bg); color: var(--ink); box-shadow: 0 6px 24px rgba(0,0,0,.22); cursor: pointer; text-align: left;',
+    '  font: inherit; font-size: 14px; line-height: 20px; }',
+    '.bt-card:focus-visible, .bt-min:focus-visible, .bt-pill:focus-visible, .bt-x:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }',
+    '.bt-ico { flex: 0 0 auto; width: 20px; height: 20px; color: var(--fg); }',
     '.bt-txt { min-width: 0; }',
-    '.bt-title { display: block; font-weight: 700; font-size: 14px; }',
-    '.bt-co { display: block; margin-top: 2px; font-weight: 600; font-size: 13px; color: #5C4500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 290px; }',
-    '.bt-extra { display: block; margin-top: 2px; font-size: 12px; color: #6B5300; }',
-    '.bt-hint { display: block; margin-top: 4px; font-size: 12px; color: #7A5E00; text-decoration: underline; }',
-    '.bt-min { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; margin: 0; border: 0; border-radius: 6px;',
-    '  background: transparent; color: #6B5300; font: inherit; font-size: 18px; line-height: 24px; cursor: pointer; }',
-    '.bt-min:hover { background: rgba(0,0,0,.08); }',
-    '.bt-pill { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; padding: 0 12px; margin: 0;',
-    '  border: 1px solid #E0B100; border-radius: 18px; background: #FFD84D; color: #3D2E00; box-shadow: 0 4px 16px rgba(0,0,0,.25);',
-    '  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }',
-    '.bt-pill .bt-ico { width: 18px; height: 18px; margin: 0; color: #6B4E00; }',
+    '.bt-title { display: block; font-weight: 600; }',
+    '.bt-co { display: block; margin-top: 2px; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+    '.bt-extra { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--sub); white-space: pre-line; }',
+    '.bt-hint { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--link); }',
+    '.bt-min { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; margin: 0; border: 0; border-radius: 6px;',
+    '  background: transparent; color: var(--sub); font: inherit; font-size: 18px; line-height: 26px; cursor: pointer; }',
+    '.bt-min:hover { background: var(--soft); }',
+    '.bt-pill { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; padding: 0 14px; margin: 0;',
+    '  border: 1px solid var(--bar); border-radius: 18px; background: var(--soft); color: var(--fg); box-shadow: 0 4px 16px rgba(0,0,0,.25);',
+    '  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }',
+    '.bt-pill .bt-ico { width: 18px; height: 18px; }',
     '[hidden] { display: none !important; }',
     /* modal */
     '.bt-modal { position: fixed; inset: 0; z-index: 2147483600; display: flex; align-items: flex-start; justify-content: center; padding: 16px; box-sizing: border-box;',
     '  font-family: -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #191919; }',
     '.bt-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.5); }',
     '.bt-dialog { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(620px, calc(100vw - 32px));',
-    '  max-height: min(82vh, 720px); margin-top: 7vh; padding: 20px 24px; border-radius: 12px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }',
+    '  max-height: min(82vh, 720px); margin-top: 7vh; padding: 20px 24px; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }',
     '.bt-head { display: flex; align-items: flex-start; gap: 8px; }',
-    '.bt-h { flex: 1 1 auto; margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; }',
+    '.bt-h { flex: 1 1 auto; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }',
     '.bt-x { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 22px; line-height: 32px; cursor: pointer; }',
-    '.bt-x:hover { background: #F1F3F5; }',
-    '.bt-sub { margin: 4px 0 0; font-size: 13px; color: #555; }',
-    '.bt-warn { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: #FFF7CC; border: 1px solid #F0D060; color: #4A3700; font-size: 13px; }',
+    '.bt-x:hover { background: var(--soft); }',
+    '.bt-sub { margin: 4px 0 0; font-size: 13px; color: var(--sub); }',
     '.bt-list { list-style: none; margin: 12px 0 0; padding: 0; overflow: auto; min-height: 0; flex: 1 1 auto; }',
-    '.bt-list li { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 0; border-bottom: 1px solid #E6E6E6; }',
-    '.bt-list li[data-current] { border-left: 3px solid #F5B700; padding-left: 8px; }',
+    '.bt-list li { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--bd); }',
     '.bt-main { flex: 1 1 auto; min-width: 0; }',
-    '.bt-job { font-weight: 600; font-size: 15px; line-height: 20px; color: #0A66C2; text-decoration: none; }',
+    '.bt-job { font-weight: 600; font-size: 15px; line-height: 20px; color: var(--link); text-decoration: none; }',
     'a.bt-job:hover { text-decoration: underline; }',
-    'span.bt-job { color: #191919; }',
-    '.bt-cur { margin-left: 6px; font-size: 12px; font-weight: 700; color: #7A4B00; }',
-    '.bt-date { margin: 2px 0 0; font-size: 13px; color: #666; }',
-    '.bt-chip { flex: 0 1 auto; max-width: 220px; height: auto; min-height: 22px; padding: 3px 8px; border-radius: 11px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: normal; text-align: center; background: #F1F3F5; color: #4B5563; }',
-    '.bt-chip-viewed { background: #EAF2FB; color: #0A4D8C; }',
-    '.bt-chip-cv { background: #E6F4EA; color: #1D6B35; }',
-    '.bt-foot { margin: 12px 0 0; font-size: 12px; color: #666; }',
+    'span.bt-job { color: var(--ink); }',
+    '.bt-cur { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 9px; font-size: 12px; line-height: 16px; font-weight: 600; background: var(--soft); color: var(--fg); }',
+    '.bt-date { margin: 2px 0 0; font-size: 13px; color: var(--sub); }',
+    '.bt-chip { box-sizing: border-box; flex: 0 1 auto; max-width: 220px; min-height: 22px; padding: 3px 10px; border-radius: 11px; font-size: 12px; line-height: 16px; font-weight: 600; text-align: center; background: #f1f3f5; color: #4b5563; }',
+    '.bt-chip-viewed { background: #eaf2fb; color: #0a4d8c; }',
+    '.bt-chip-cv { background: #e6f4ea; color: #1d6b35; }',
+    ':host([data-dark]) .bt-chip { background: #2a3138; color: #c9ced4; }',
+    ':host([data-dark]) .bt-chip-viewed { background: #17293b; color: #a9d2ff; }',
+    ':host([data-dark]) .bt-chip-cv { background: #173222; color: #9be3b0; }',
+    '.bt-foot { margin: 12px 0 0; font-size: 12px; color: var(--sub); }',
   ].join('\n');
+
+  function marks() {
+    return globalThis.BasvuruJobMarks;
+  }
 
   function core() {
     return globalThis.BasvuruBadgesCore;
@@ -161,7 +172,7 @@
     /benzer|similar|also viewed|g\u00f6r\u00fcnt\u00fcleyen|goruntuleyen|\u00f6nerilen|onerilen|recommended|more jobs|di\u011fer (?:i\u015f|ilan)|people also|ilginizi|you may|you might|jobs for you|sizin i\u00e7in/i;
 
   function ours(el) {
-    return !!(el && el.closest && el.closest('[' + HOST_ATTR + '], [' + MODAL_ATTR + ']'));
+    return !!(el && el.closest && el.closest('[' + HOST_ATTR + '], [' + MODAL_ATTR + '], ' + marks().OURS_SEL));
   }
 
   function isVisible(el) {
@@ -595,6 +606,7 @@
     var scope = null;
     var regionEl = null;
     function finish() {
+      if (scope && res.anchored && !scope.fallback) res.scopeRoot = scope.root;
       if (res.group) res.identity = 'g:' + res.group.key;
       else if (res.name) res.identity = 'n:' + C.canonicalCompanyKey(res.name);
       if (scope) {
@@ -631,7 +643,11 @@
     }
     if (index.byJobId && index.byJobId.has(jobId)) {
       var g0 = groupByKey(index, index.byJobId.get(jobId));
-      if (g0) return hit(g0, 'jobId', '', true);
+      if (g0) {
+        scope = findDetailScope(doc, win, loc, jobId);
+        if (!scope.anchored) scope = null;
+        return hit(g0, 'jobId', '', true);
+      }
     }
     var ld = jsonLdCompany(doc, jobId);
     if (ld) {
@@ -708,6 +724,13 @@
     if (!C || !snapshot) return null;
     var apps = C.applicationsFromSnapshot(snapshot);
     if (!apps.length) return null;
+    var S = globalThis.BasvuruStatus;
+    apps = apps.map(function (a) {
+      return Object.assign({}, a, {
+        jobTitle: S.cleanJobTitle(a.jobTitle),
+        appliedAt: marks().ageToday(a.appliedAt, snapshot.scrapedAt),
+      });
+    });
     return C.indexApplications(apps, { scannedAt: C.scannedAtFromSnapshot(snapshot) });
   }
 
@@ -721,7 +744,7 @@
     svg.setAttribute('aria-hidden', 'true');
     var path = doc.createElementNS(NS, 'path');
     path.setAttribute('fill', 'currentColor');
-    path.setAttribute('d', 'M12 2 1 21h22L12 2zm0 4.2L19.5 19h-15L12 6.2zM11 10v5h2v-5h-2zm0 6v2h2v-2h-2z');
+    path.setAttribute('d', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v5.6l4.2 2.5 1-1.7-3.2-1.9V7z');
     svg.appendChild(path);
     return svg;
   }
@@ -735,6 +758,7 @@
     var modalHost = null;
     var current = null; // { key, warning, group }
     var minimized = false;
+    var suppressed = false; // the banner in the job itself already says it
     var lastFocus = null;
     var lockedOverflow = null;
 
@@ -767,7 +791,7 @@
       extra.className = 'bt-extra';
       var hint = doc.createElement('span');
       hint.className = 'bt-hint';
-      hint.textContent = 'T\u00fcm ba\u015fvurular\u0131 g\u00f6rmek i\u00e7in t\u0131klay\u0131n';
+      hint.textContent = 'T\u00fcm\u00fcn\u00fc g\u00f6r';
       txt.appendChild(title);
       txt.appendChild(co);
       txt.appendChild(extra);
@@ -847,21 +871,22 @@
       }
       var w = current.warning;
       var n = w.modalCount;
-      els.title.textContent = 'Daha \u00f6nce bu firman\u0131n ' + n + ' ilan\u0131na ba\u015fvurdunuz';
+      var copy = marks().describe(w);
+      host.setAttribute('data-tone', copy.tone);
+      host.toggleAttribute('data-dark', marks().isDark(doc));
+      els.title.textContent = copy.head;
       els.co.textContent = w.companyName;
       els.co.title = w.companyName;
-      var extra = '';
-      if (w.thisJob) extra = w.otherCount > 0 ? 'Bu ilana da ba\u015fvurdunuz.' : 'Bu ilana zaten ba\u015fvurdunuz.';
-      els.extra.textContent = extra;
-      els.extra.hidden = !extra;
-      var aria = els.title.textContent + ': ' + w.companyName + '. T\u00fcm ba\u015fvurular\u0131 g\u00f6ster.';
+      els.extra.textContent = copy.past.join('\n');
+      els.extra.hidden = !copy.past.length;
+      var aria = copy.head + ': ' + w.companyName + '. T\u00fcm ba\u015fvurular\u0131n\u0131 g\u00f6r.';
       els.card.setAttribute('aria-label', aria);
       els.pillText.textContent = n + ' ba\u015fvuru \u00b7 ' + w.companyName;
       els.pill.setAttribute('aria-label', 'Uyar\u0131y\u0131 b\u00fcy\u00fct: ' + aria);
       els.pill.title = aria;
       els.card.hidden = minimized;
       els.pill.hidden = !minimized;
-      els.wrap.hidden = false;
+      els.wrap.hidden = suppressed;
     }
 
     function show(group, jobId, scannedAt) {
@@ -911,13 +936,15 @@
       }
     }
 
-    function openModal() {
-      if (!current) return;
+    function openModal(warning, trigger) {
+      var w = warning || (current && current.warning);
+      if (!w) return;
       closeModal();
-      var w = current.warning;
       var mh = doc.createElement('div');
       mh.setAttribute(MODAL_ATTR, '');
       mh.setAttribute('lang', 'tr');
+      mh.setAttribute('data-tone', w.thisJob ? 'job' : 'company');
+      mh.toggleAttribute('data-dark', marks().isDark(doc));
       mh.style.cssText = 'all: initial; position: fixed; z-index: 2147483600; top: 0; left: 0; width: 0; height: 0;';
       var sr = mh.attachShadow({ mode: 'open' });
       var style = doc.createElement('style');
@@ -942,7 +969,7 @@
       var h = doc.createElement('h2');
       h.className = 'bt-h';
       h.id = 'bt-h';
-      h.textContent = w.companyName + ' \u00b7 Ge\u00e7mi\u015f ba\u015fvurular\u0131n\u0131z';
+      h.textContent = w.companyName + ' \u00b7 Ge\u00e7mi\u015f ba\u015fvurular\u0131n';
       var x = doc.createElement('button');
       x.type = 'button';
       x.className = 'bt-x';
@@ -960,10 +987,6 @@
       sub.className = 'bt-sub';
       sub.textContent = w.modalSubtitle || w.modalCount + ' ba\u015fvuru';
       dialog.appendChild(sub);
-      var warn = doc.createElement('p');
-      warn.className = 'bt-warn';
-      warn.textContent = 'Daha \u00f6nce bu firman\u0131n ' + w.modalCount + ' ilan\u0131na ba\u015fvurdunuz.' + (w.thisJob ? ' Bu ilan da listede.' : '');
-      dialog.appendChild(warn);
       var list = doc.createElement('ul');
       list.className = 'bt-list';
       for (var i = 0; i < w.items.length; i++) list.appendChild(row(w.items[i]));
@@ -987,7 +1010,7 @@
         lockedOverflow = doc.body.style.overflow || '';
         doc.body.style.overflow = 'hidden';
       }
-      lastFocus = els.card;
+      lastFocus = trigger || els.card;
       try {
         x.focus();
       } catch (e) {}
@@ -1026,7 +1049,7 @@
       if (it.status) {
         var chip = doc.createElement('span');
         chip.className = 'bt-chip bt-chip-' + (CHIP[it.statusId] || 'unseen');
-        chip.textContent = it.status;
+        chip.textContent = marks().STATUS_TEXT[it.statusId] || it.status;
         li.appendChild(chip);
       }
       return li;
@@ -1040,6 +1063,10 @@
         return false;
       },
       openModal: openModal,
+      suppress: function (on) {
+        suppressed = !!on;
+        if (host) paint();
+      },
       closeModal: closeModal,
       state: function () {
         return { current: current, minimized: minimized, host: host, modalHost: modalHost };
@@ -1078,6 +1105,34 @@
       if (lastShown || ui.state().current) stats.hides++;
       lastShown = null;
       ui.hide();
+      marks().clearBanner(doc);
+    }
+
+    var cardCache = new WeakMap();
+    function paintList(jobId) {
+      try {
+        marks().paintList(doc, index, {
+          jobIdsOfNode: jobIdsOfNode,
+          linesOf: linesOf,
+          jobRefSel: JOB_REF_SEL,
+          chromeSel: CHROME_SEL,
+          maxLeft: jobId && isListPage(win.location) && win.innerWidth >= 900 ? win.innerWidth * 0.3 : Infinity,
+          openModal: ui.openModal,
+        }, cardCache);
+      } catch (err) {
+        log('list marks', err);
+      }
+    }
+
+    /** Banner inside the job when its top card is known; otherwise the floating card. */
+    function placeBanner(res) {
+      var ok = false;
+      try {
+        ok = marks().paintBanner(doc, res.scopeRoot, res.jobId, ui.state().current.warning, { chromeSel: CHROME_SEL, openModal: ui.openModal });
+      } catch (err) {
+        log('banner', err);
+      }
+      ui.suppress(ok);
     }
 
     function newJob(jobId, prev) {
@@ -1132,9 +1187,11 @@
       setObserving(onJobs && !!index);
       if (!onJobs || !index) {
         hideBadge();
+        marks().clearList(doc);
         return;
       }
       var jobId = jobIdFromLocation(loc);
+      paintList(jobId);
       if (navTarget) {
         if (navTarget.jobId !== jobId && now() - navTarget.at < 3000) return; // URL not committed yet
         navTarget = null;
@@ -1177,6 +1234,7 @@
         }
         lastShown = { key: res.group.key, jobId: res.jobId };
         ui.ensureAttached();
+        placeBanner(res);
         return;
       }
       if (res.status === 'nomatch') {
@@ -1185,7 +1243,10 @@
         return;
       }
       // unknown for the confirmed job (transient re-render): keep what is shown.
-      if (lastShown && lastShown.jobId === res.jobId) ui.ensureAttached();
+      if (lastShown && lastShown.jobId === res.jobId) {
+        ui.ensureAttached();
+        placeBanner(res);
+      }
     }
 
     function schedule(delay) {
@@ -1221,7 +1282,7 @@
 
     // Mutations in page chrome (nav badges, messaging overlay, right rail) never change
     // the open job's company: ignore them so LinkedIn's background churn costs nothing.
-    var IGNORE_MUT_SEL = '[' + HOST_ATTR + '], [' + MODAL_ATTR + '], ' + CHROME_SEL + ', ' + SIDE_SEL;
+    var IGNORE_MUT_SEL = '[' + HOST_ATTR + '], [' + MODAL_ATTR + '], ' + marks().OURS_SEL + ', ' + CHROME_SEL + ', ' + SIDE_SEL;
     function onMutations(muts) {
       stats.mutationBatches++;
       if (timer) return; // an evaluation is already queued
@@ -1270,6 +1331,7 @@
     function load(snapshot) {
       index = indexFromSnapshot(snapshot);
       lastShown = null;
+      cardCache = new WeakMap();
       log('index', index ? index.groups.length + ' firma' : 'yok');
       schedule(0);
     }
@@ -1358,7 +1420,7 @@
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (window.top !== window) return;
     if (window.__basvuruFloatBooted) return;
-    if (!core()) return;
+    if (!core() || !marks()) return;
     window.__basvuruFloatBooted = true;
     window.__basvuruFloat = startFloatRuntime({
       window: window,

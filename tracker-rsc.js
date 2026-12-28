@@ -360,7 +360,8 @@
   }
 
   function cleanText(s) {
-    return String(s).replace(/\s+/g, ' ').trim();
+    var S = root.BasvuruStatus;
+    return (S && S.canonicalText ? S.canonicalText(s) : String(s)).replace(/\s+/g, ' ').trim();
   }
 
   function logoFromValue(v) {
@@ -473,7 +474,7 @@
       /yay\u0131nla(?:d\u0131|nd\u0131)/i.test(t) ||
       /payla\u015ft\u0131/i.test(t) ||
       /\u00f6zge\u00e7mi\u015f|cv[\u2019']?y[i\u0131]\s+g[o\u00f6]ster|cv\s+indirildi|resume\s+downloaded/i.test(t) ||
-      /ba\u015fvuru(?:nuz)?\s+g\u00f6r\u00fcnt\u00fclendi/i.test(t) ||
+      /ba\u015fvuru(?:nuz)?\s+g\u00f6r\u00fcnt\u00fclendi|application\s+(?:viewed|sent|submitted)/i.test(t) ||
       /g\u00f6r\u00fcnt\u00fclenmeden|bak\u0131lmadan/i.test(t) ||
       t.indexOf(CLOSED_PHRASE) !== -1 ||
       /no longer (accepting|taking) applications/i.test(t) ||
@@ -562,8 +563,7 @@
       }
     }
 
-    var appliedM = blob.match(/(\d+\s+(?:dakika|saat|g\u00fcn|hafta|ay|y\u0131l)\s+\u00f6nce(?:\s+ba\u015fvurdu)?)/i);
-    var appliedAt = signals && signals.appliedAt ? signals.appliedAt : appliedM ? cleanText(appliedM[1]) : null;
+    var appliedAt = signals ? signals.appliedAt : null;
     var publishedAt = signals ? signals.publishedAt : null;
     var postingStatus = signals ? signals.postingStatus : null;
     var closed = signals ? signals.closed : blob.indexOf(CLOSED_PHRASE) !== -1;

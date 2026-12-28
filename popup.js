@@ -14,7 +14,7 @@ const T = {
     'LinkedIn sekmesindeyken \u00abTarama arac\u0131n\u0131 a\u00e7\u00bba bas. \u00abBa\u015fvuruldu\u00bb sayfas\u0131nda de\u011filsen eklenti seni oraya g\u00f6t\u00fcr\u00fcr. Aral\u0131k se\u00e7imi ve tarama panelde yap\u0131l\u0131r.',
   start: 'Tarama arac\u0131n\u0131 a\u00e7',
   opening: 'A\u00e7\u0131l\u0131yor\u2026',
-  results: 'Kay\u0131tl\u0131 sonu\u00e7lar\u0131 a\u00e7',
+  results: 'Sonu\u00e7lar\u0131m\u0131 a\u00e7',
   report: 'Daha \u00f6nceki tarama raporu',
   needLinkedIn: 'Bu i\u015flem yaln\u0131zca LinkedIn sekmesinde \u00e7al\u0131\u015f\u0131r. linkedin.com\u2019u a\u00e7\u0131p yeniden dene.',
   navigating: '\u00abBa\u015fvuruldu\u00bb sayfas\u0131na gidiliyor\u2026 Tarama paneli orada a\u00e7\u0131lacak.',
@@ -105,7 +105,20 @@ btnResults.addEventListener('click', async () => {
     setStatus(T.noSaved, 'warn');
     return;
   }
-  await chrome.runtime.sendMessage({ type: 'basvuru-open-results' });
+  const tab = await getActiveTab();
+  await chrome.runtime.sendMessage({ type: 'basvuru-open-results', tabId: tab && tab.id });
+  window.close();
+});
+
+// The scan notes here why the fast mode could not be used (the values of cookies and tokens are removed).
+const btnDiag = document.getElementById('btn-diag');
+chrome.storage.local.get('btApiSample').then((d) => {
+  btnDiag.hidden = !(d.btApiSample && d.btApiSample.sample);
+});
+btnDiag.addEventListener('click', async () => {
+  const d = await chrome.storage.local.get('btApiSample');
+  await navigator.clipboard.writeText(String((d.btApiSample && d.btApiSample.sample) || ''));
+  btnDiag.textContent = 'Kopyaland\u0131';
 });
 
 btn.addEventListener('click', async () => {

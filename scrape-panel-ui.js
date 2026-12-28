@@ -3,6 +3,7 @@
  * colors and Inter Tight mirror tokens.css. The panel lives in a shadow root,
  * so font files are loaded with chrome.runtime.getURL (see manifest
  * web_accessible_resources). The panel stays light even on a dark LinkedIn page.
+ * It is docked to the right edge, under LinkedIn's top menu, and cannot be moved.
  */
 (function (root) {
   'use strict';
@@ -140,12 +141,7 @@
     if (doc.body) obs.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
   }
 
-  var MSG_SELECTORS = [
-    '#msg-overlay',
-    '.msg-overlay-list-bubble',
-    '.msg-overlay-container',
-    '[data-bt-messaging]',
-  ];
+  var PANEL_WIDTH = 336;
   var NAV_SELECTORS = [
     'header.global-nav',
     '#global-nav',
@@ -154,45 +150,10 @@
     '[data-bt-topnav]',
   ];
 
-  function rectsIntersect(a, b) {
-    if (!a || !b) return false;
-    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  }
-
-  /**
-   * Place the panel below the top nav and above the messaging overlay.
-   * messagingTop null → fallback bottom margin (72px).
-   */
-  function computePanelBox(opts) {
-    var o = opts || {};
-    var vw = Number(o.viewportWidth) || 0;
-    var vh = Number(o.viewportHeight) || 0;
-    var navBottom = o.navBottom == null ? 52 : Number(o.navBottom);
-    var edge = 16;
-    var gap = 8;
-    var fallbackBottom = 72;
-    var top = Math.round(navBottom + edge);
-    var bottomLimit =
-      o.messagingTop == null ? fallbackBottom : Math.max(edge, vh - Number(o.messagingTop) + gap);
-    var maxHeight = Math.max(56, vh - top - bottomLimit);
-    var width = Math.min(360, Math.max(0, vw - edge * 2));
-    return {
-      top: top,
-      right: edge,
-      width: width,
-      maxHeight: maxHeight,
-      bottomLimit: bottomLimit,
-    };
-  }
-
   function formatRunningLabel(text) {
     var t = String(text || '').trim();
     if (/^Çalışıyor(?:\.{2,}|…)$/.test(t)) return 'Taranıyor…';
     return t;
-  }
-
-  function formatFeedWhen(text) {
-    return String(text == null ? '' : text).replace(/başvurdu(?!n)\b/g, 'başvurdun');
   }
 
   /** Positive finite totals are known. null, undefined, 0, NaN and "null" are not. */
@@ -376,70 +337,19 @@
     return best || 52;
   }
 
-  function measureMessagingRect(doc, view) {
-    var vw = (view && view.innerWidth) || 1280;
-    var vh = (view && view.innerHeight) || 800;
-    var best = null;
-    var bestArea = 0;
-    var i;
-    var j;
-    for (i = 0; i < MSG_SELECTORS.length; i++) {
-      var nodes = doc.querySelectorAll(MSG_SELECTORS[i]);
-      for (j = 0; j < nodes.length; j++) {
-        var r = nodes[j].getBoundingClientRect();
-        if (r.width < 80 || r.height < 24) continue;
-        if (r.right < vw * 0.45) continue;
-        if (r.bottom < vh * 0.5) continue;
-        var area = r.width * r.height;
-        if (area > bestArea) {
-          bestArea = area;
-          best = { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
-        }
-      }
-    }
-    return best;
-  }
-
+  /** Dock to the right edge. Minimized, it is a small box in the same corner. */
   function layoutPanel(panel) {
-    if (!panel || panel.classList.contains('bsp-dragging')) return;
+    if (!panel || !panel.ownerDocument) return;
     var doc = panel.ownerDocument;
-    if (!doc) return;
     var view = doc.defaultView || root;
-    var navBottom = measureNavBottom(doc, view);
-    var msg = measureMessagingRect(doc, view);
-    var box = computePanelBox({
-      viewportWidth: view.innerWidth,
-      viewportHeight: view.innerHeight,
-      navBottom: navBottom,
-      messagingTop: msg ? msg.top : null,
-    });
-    var collapsed = panel.classList.contains('bsp-collapsed');
-    var leftVal = panel.style.getPropertyValue('left');
-    var placed = !!leftVal && leftVal !== 'auto';
-    if (!placed) {
-      var widthPx = box.width >= 160 ? box.width : 360;
-      setImp(panel, 'top', box.top + 'px');
-      setImp(panel, 'right', box.right + 'px');
-      setImp(panel, 'left', 'auto');
-      setImp(panel, 'bottom', 'auto');
-      setImp(panel, 'max-width', 'calc(100vw - 32px)');
-      setImp(panel, 'width', collapsed ? 'auto' : widthPx + 'px');
-    }
-    if (collapsed) {
-      setImp(panel, 'height', 'auto');
-      setImp(panel, 'max-height', 'none');
-      return;
-    }
-    var limitTop = msg ? msg.top - 8 : view.innerHeight - 72;
-    var originTop = placed ? panel.getBoundingClientRect().top : box.top;
-    if (originTop < navBottom + 8) {
-      originTop = navBottom + 16;
-      setImp(panel, 'top', Math.round(originTop) + 'px');
-    }
-    var cap = Math.max(56, Math.round(limitTop - originTop));
-    setImp(panel, 'max-height', cap + 'px');
+    setImp(panel, 'top', Math.round(measureNavBottom(doc, view)) + 'px');
+    setImp(panel, 'right', '0');
+    setImp(panel, 'left', 'auto');
+    setImp(panel, 'bottom', panel.classList.contains('bsp-min') ? 'auto' : '0');
+    setImp(panel, 'width', PANEL_WIDTH + 'px');
+    setImp(panel, 'max-width', '100vw');
     setImp(panel, 'height', 'auto');
-    if (panel.scrollHeight > cap + 1) setImp(panel, 'height', cap + 'px');
+    setImp(panel, 'max-height', 'none');
   }
 
   function setMinimized(panel, on) {
@@ -518,15 +428,65 @@
     syncMini(panel);
   }
 
-  function paintFeed(panel) {
-    var feed = shadowQuery(panel, '#basvuru-scrape-feed');
-    if (!feed) return;
-    var rows = feed.querySelectorAll('.bsp-when');
-    var i;
-    for (i = 0; i < rows.length; i++) {
-      var next = formatFeedWhen(rows[i].textContent);
-      if (next !== rows[i].textContent) rows[i].textContent = next;
+  function festive() {
+    var F = globalThis.BasvuruFestive;
+    return F && F.active() ? F : null;
+  }
+
+  function festiveHtml() {
+    var F = festive();
+    return F ? '<div class="bsp-fest">' + F.scene() + '<p>Yeni yılda bol dönüşlü başvurular.</p></div>' : '';
+  }
+
+  /** Shown one at a time while a scan runs. */
+  var JOKES = [
+    'Size dönmeyen İK personellerini ve firmaları ayıklıyoruz…',
+    '“Size en kısa sürede dönüş yapacağız” diyenleri takvimde arıyoruz…',
+    'CV’ni indirip ortadan kaybolanların izini sürüyoruz…',
+    '“Başvurunuz bizim için değerli” cümlesinin değerini hesaplıyoruz…',
+    'Junior ilanında 5 yıl deneyim isteyenleri kenara not ediyoruz…',
+    '“Rekabetçi maaş” yazıp rakam yazmayanları sayıyoruz…',
+    'Aynı ilanı dördüncü kez yayınlayanlara selam gönderiyoruz…',
+    '“Dinamik ekip” ifadesinin mesai karşılığını araştırıyoruz…',
+    '“Biz bir aileyiz” diyen firmalarda miras durumunu soruyoruz…',
+    'Otomatik ret maillerindeki duyguyu ölçüyoruz… Sonuç: sıfır.',
+    'Görüldü atan firmaları tek sıra hâlinde diziyoruz…',
+    'CV yükletip aynı bilgileri forma tekrar yazdıranları unutmuyoruz…',
+    '“Esnek çalışma saatleri” hangi yöne esniyor, bakıyoruz…',
+    'Pozisyonu dondurup buzluğu açık unutanları arıyoruz…',
+    'Sekizinci mülakat aşamasında final boss var mı, kontrol ediyoruz…',
+    '“Ufak bir case study” diye gelen üç haftalık projeyi tartıyoruz…',
+    'Ofiste meyve var diye zam yapmayanları işaretliyoruz…',
+    '“Uzaktan” yazıp haftada beş gün ofise çağıranları buluyoruz…',
+    'Ghosting’in Türkçesini arıyoruz… Bulduk: “Değerlendirme süreci devam ediyor.”',
+    'Bu kadar başvuruyu elle saysan parmakların istifa ederdi…',
+    'Kahveni al, bu kısım bizde. Sen yeterince form doldurdun…',
+    'Seni kaçıran firmalar için küçük bir pişmanlık listesi hazırlıyoruz…',
+  ];
+  var JOKE_MS = 6000;
+
+  /** Start on "scanning", stop on every other phase. Shuffled, so each scan reads differently. */
+  function setJokes(panel, on) {
+    var box = shadowQuery(panel, '#basvuru-scrape-joke');
+    if (!panel || !box) return;
+    if (!on) {
+      clearInterval(panel.__btJokeTimer);
+      panel.__btJokeTimer = null;
+      return;
     }
+    if (panel.__btJokeTimer) return;
+    var F = festive();
+    var order = JOKES.concat(F ? F.JOKES : []).map(function (text) { return { text: text, k: Math.random() }; })
+      .sort(function (a, b) { return a.k - b.k; });
+    var i = 0;
+    function next() {
+      if (!panel.isConnected) return setJokes(panel, false);
+      var line = document.createElement('span');
+      line.textContent = order[i++ % order.length].text;
+      box.replaceChildren(line);
+    }
+    next();
+    panel.__btJokeTimer = setInterval(next, JOKE_MS);
   }
 
   function fixBlankLinks(panel) {
@@ -536,36 +496,8 @@
     for (i = 0; i < links.length; i++) links[i].setAttribute('rel', externalLinkRel());
   }
 
-  var ARROWS_MOVE_D =
-    'M7.646.146a.5.5 0 0 1 .708 0l2 2a.5.5 0 0 1-.708.708L8.5 1.707V5.5a.5.5 0 0 1-1 0V1.707L6.354 2.854a.5.5 0 1 1-.708-.708zM8 10a.5.5 0 0 1 .5.5v3.793l1.146-1.147a.5.5 0 0 1 .708.708l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 0 1 .708-.708L7.5 14.293V10.5A.5.5 0 0 1 8 10M.146 8.354a.5.5 0 0 1 0-.708l2-2a.5.5 0 1 1 .708.708L1.707 7.5H5.5a.5.5 0 0 1 0 1H1.707l1.147 1.146a.5.5 0 0 1-.708.708zM10 8a.5.5 0 0 1 .5-.5h3.793l-1.147-1.146a.5.5 0 0 1 .708-.708l2 2a.5.5 0 0 1 0 .708l-2 2a.5.5 0 0 1-.708-.708L14.293 8.5H10.5A.5.5 0 0 1 10 8';
-
-  // Bootstrap Icons arrows-move. MIT License.
-  // Copyright (c) 2019-2024 The Bootstrap Authors.
-  // https://github.com/twbs/icons
-  function mountDragGrip(panel) {
-    var scope = panel && panel.shadowRoot ? panel.shadowRoot : panel;
-    if (!scope || typeof scope.querySelector !== 'function') return;
-    var grip = scope.querySelector('.bsp-grip');
-    if (!grip || (typeof grip.querySelector === 'function' && grip.querySelector('svg'))) return;
-    var doc = grip.ownerDocument || (typeof document !== 'undefined' ? document : null);
-    if (!doc || typeof doc.createElementNS !== 'function') return;
-    var svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('width', '16');
-    svg.setAttribute('height', '16');
-    svg.setAttribute('fill', 'currentColor');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', ARROWS_MOVE_D);
-    svg.appendChild(path);
-    grip.textContent = '';
-    grip.appendChild(svg);
-  }
-
   function installPanel(panel, doc) {
     if (!panel) return;
-    mountDragGrip(panel);
     if (panel.__btPanelInstalled) return;
     panel.__btPanelInstalled = true;
     doc = doc || panel.ownerDocument;
@@ -607,15 +539,6 @@
       });
       barMo.observe(bar, { attributes: true, attributeFilter: ['style'] });
     }
-    var feed = shadowQuery(panel, '#basvuru-scrape-feed');
-    if (feed && typeof MutationObserver !== 'undefined') {
-      var feedMo = new MutationObserver(function () {
-        paintFeed(panel);
-        layoutPanel(panel);
-      });
-      feedMo.observe(feed, { childList: true, subtree: true, characterData: true });
-    }
-    paintFeed(panel);
     applyProgressMode(panel);
     syncMini(panel);
     if (typeof MutationObserver !== 'undefined') {
@@ -632,24 +555,6 @@
     }
     var view = doc && doc.defaultView;
     if (view) view.addEventListener('resize', function () { layoutPanel(panel); });
-    if (doc && doc.body && typeof MutationObserver !== 'undefined') {
-      var pageMo = new MutationObserver(function () { layoutPanel(panel); });
-      pageMo.observe(doc.body, {
-        attributes: true,
-        childList: true,
-        subtree: true,
-        attributeFilter: ['class', 'style', 'hidden'],
-      });
-    }
-    if (view && typeof view.ResizeObserver !== 'undefined' && doc) {
-      var ro = new view.ResizeObserver(function () { layoutPanel(panel); });
-      var k;
-      for (k = 0; k < MSG_SELECTORS.length; k++) {
-        var found = doc.querySelectorAll(MSG_SELECTORS[k]);
-        var n;
-        for (n = 0; n < found.length; n++) ro.observe(found[n]);
-      }
-    }
     layoutPanel(panel);
   }
 
@@ -682,7 +587,6 @@
       '</div>' +
       '<div class="bsp-body">' +
       '<div class="bsp-head">' +
-      '<span class="bsp-grip" role="img" aria-label="Paneli ta\u015f\u0131"></span>' +
       '<div class="bsp-title" id="basvuru-scrape-title">Başvuru İstatistikleri</div>' +
       '<span class="bsp-phase" id="basvuru-scrape-phase">Hazır</span>' +
       iconButton('basvuru-scrape-min', 'Küçült', true, '–') +
@@ -694,16 +598,17 @@
       (opts.rangeOptionsHtml || '') +
       '</select>' +
       '</div>' +
-      '<div id="basvuru-scrape-status" class="bsp-status" role="status" aria-live="polite"></div>' +
+      '<div class="bsp-hero">' +
+      '<div id="basvuru-scrape-pct" class="bsp-pct" aria-hidden="true">%0</div>' +
       '<div class="bsp-bar" id="basvuru-scrape-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Tarama ilerlemesi"><div id="basvuru-scrape-bar" class="bsp-bar-fill"></div></div>' +
-      '<div id="basvuru-scrape-keepopen" class="bsp-keepopen" hidden></div>' +
-      '<div class="bsp-field bsp-feed-block">' +
-      '<div class="bsp-feed-label">Son okunanlar</div>' +
-      '<div id="basvuru-scrape-feed" class="bsp-feed"></div>' +
+      '<div id="basvuru-scrape-status" class="bsp-status" role="status" aria-live="polite"></div>' +
+      '<div id="basvuru-scrape-joke" class="bsp-joke" aria-hidden="true"></div>' +
+      festiveHtml() +
       '</div>' +
+      '<div id="basvuru-scrape-keepopen" class="bsp-keepopen" hidden></div>' +
       '<div class="bsp-actions">' +
       '<button id="basvuru-scrape-stop" type="button" class="bsp-stop" hidden>Durdur</button>' +
-      '<button id="basvuru-scrape-results" type="button" class="bsp-results" hidden>Sonuçlara git</button>' +
+      '<button id="basvuru-scrape-results" type="button" class="bsp-results" hidden>Sonuçlarım</button>' +
       '<button id="basvuru-scrape-start" type="button" class="bsp-start">Başlat</button>' +
       '</div>' +
       (opts.creditHtml || '') +
@@ -781,13 +686,13 @@
       '--paper:#ffffff;--card:#ffffff;--sand:#f3f8fc;--ink:#1d2226;--muted:#3d4c5c;--line:#d6e0e8;' +
       '--focus:#0a66c2;--accent:#0a66c2;--accent-pressed:#004182;--accent-disabled:#8eb4d8;--on-accent:#fff;' +
       '--accent-text:#0a66c2;--ok:#1f6b3a;--danger:#9f2b2b;--danger-soft:#fdecec;' +
-      'position:fixed;top:68px;right:16px;z-index:1000;width:360px;max-width:calc(100vw - 32px);container-type:inline-size;' +
+      'position:fixed;top:52px;right:0;bottom:0;z-index:1000;width:336px;max-width:100vw;' +
       'display:flex;flex-direction:column;overflow:hidden;margin:0 !important;padding:0 !important;' +
       'box-sizing:border-box !important;min-width:0 !important;white-space:normal !important;' +
-      'background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;' +
-      'box-shadow:0 12px 32px rgba(16,42,67,.12);font:400 13px/1.45 var(--font);}' +
+      'background:var(--card);color:var(--ink);border:0;border-left:1px solid var(--line);border-radius:0;' +
+      'box-shadow:-6px 0 20px rgba(16,42,67,.10);font:400 13px/1.45 var(--font);}' +
       ':host(.bsp-collapsed){display:none !important}' +
-      ':host(.bsp-min){height:auto;}' +
+      ':host(.bsp-min){height:auto;border-bottom:1px solid var(--line);border-bottom-left-radius:12px}' +
       '*,*::before,*::after{box-sizing:border-box;min-width:0;max-width:100%}' +
       '.bsp-root{display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;flex:1 1 auto;overflow:hidden;white-space:normal;overflow-wrap:anywhere}' +
       ':host(.bsp-min) .bsp-body{display:none}' +
@@ -796,15 +701,10 @@
       '.bsp-mini-top{display:flex;align-items:center;gap:8px;min-width:0;min-height:32px}' +
       '.bsp-mini-status{font:500 12px/1.2 var(--font);color:var(--ink);overflow-wrap:anywhere;min-width:0;max-width:100%}' +
       '.bsp-body{display:flex;flex-direction:column;gap:12px;padding:16px;min-width:0;min-height:0;max-width:100%;flex:1 1 auto;overflow:hidden}' +
-      '.bsp-head,.bsp-field,.bsp-actions,.bsp-feed,.bsp-row,.bsp-credit{min-width:0;max-width:100%}' +
-      '.bsp-head{display:flex;align-items:center;gap:2px;margin:0;cursor:grab;touch-action:none;user-select:none}' +
-      ':host(.bsp-dragging) .bsp-head,:host(.bsp-dragging) .bsp-head *{cursor:grabbing}' +
-      '.bsp-grip{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--ink);opacity:.6;cursor:move;line-height:0}' +
-      '.bsp-grip:hover,.bsp-grip:focus-visible{opacity:1}' +
-      '.bsp-grip svg{display:block;width:16px;height:16px;max-width:none}' +
+      '.bsp-head,.bsp-field,.bsp-actions,.bsp-hero,.bsp-credit{min-width:0;max-width:100%}' +
+      '.bsp-head{user-select:none;-webkit-user-select:none;display:flex;align-items:center;gap:2px;margin:0}' +
       '.bsp-title{font:600 16px/1.25 var(--font);letter-spacing:-.02em;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}' +
       '.bsp-head .bsp-title{flex:1 1 auto;min-width:0;overflow-wrap:normal;word-break:normal}' +
-      '@container (max-width:340px){.bsp-head{gap:0}.bsp-head .bsp-grip{margin-right:4px}.bsp-head .bsp-title{font-size:13px;letter-spacing:-.03em}}' +
       '.bsp-phase{flex:0 1 auto;max-width:46%;font:600 12px/1.2 var(--font);padding:4px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:var(--sand);overflow-wrap:anywhere}' +
       '.bsp-head .bsp-phase{flex-shrink:0;max-width:none;white-space:nowrap;overflow-wrap:normal;word-break:normal}' +
       '.bsp-head .bsp-icon{width:26px;height:26px}' +
@@ -816,24 +716,27 @@
       'color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font:600 18px/1 var(--font);overflow:hidden}' +
       '.bsp-icon:hover{background:var(--sand)}' +
       '.bsp-field{display:flex;flex-direction:column;gap:4px}' +
-      '.bsp-feed-block{flex:1 1 auto;min-height:0;overflow:hidden}' +
-      '.bsp-range-label,.bsp-feed-label{display:block;margin:0;font:500 12px/1.45 var(--font);color:var(--muted);overflow-wrap:anywhere}' +
+      '.bsp-hero{flex:1 1 auto;display:flex;flex-direction:column;gap:12px;padding-top:12px;overflow-y:auto}' +
+      '.bsp-pct{font:600 48px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--accent)}' +
+      '.bsp-joke{margin-top:12px;font:500 17px/1.45 var(--font);letter-spacing:-.01em;color:var(--ink);text-wrap:pretty}' +
+      '.bsp-joke span{display:block;animation:bsp-joke .5s ease both}' +
+      '.bsp-fest{flex:none;margin-top:auto;border-radius:12px;overflow:hidden;border:1px solid var(--line)}' +
+      '.bsp-fest svg{display:block;width:100%;height:auto;background:linear-gradient(#00264a,#0a5cb0)}.bsp-fest p{margin:0;padding:4px 12px 12px;text-align:center;font:600 13px/1.4 var(--font);color:var(--ink)}' +
+      '@media (max-height:680px){.bsp-fest{display:none}}' +
+      '@keyframes bsp-joke{from{opacity:0;transform:translateY(8px)}}' +
+      '.bsp-root:not([data-phase="scanning"]) .bsp-joke,.bsp-root:not([data-phase="scanning"]):not([data-phase="done"]) .bsp-pct,' +
+      '.bsp-root[data-phase="idle"] .bsp-hero .bsp-bar{display:none}' +
+      '.bsp-range-label{display:block;margin:0;font:500 12px/1.45 var(--font);color:var(--muted);overflow-wrap:anywhere}' +
       '.bsp-range{display:block;width:100%;max-width:100%;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:500 13px/1.2 var(--font);color:var(--ink)}' +
       '.bsp-status{margin:0;font:500 13.5px/1.45 var(--font);color:var(--ink);overflow-wrap:anywhere;white-space:normal;min-width:0;max-width:100%}' +
       '.bsp-root[data-phase="error"] .bsp-status{color:var(--danger)}' +
-      '.bsp-bar{flex:none;height:6px;width:100%;border-radius:999px;background:var(--sand);border:1px solid var(--line);overflow:hidden;margin:0;max-width:100%}' +
+      '.bsp-bar{flex:none;height:12px;width:100%;border-radius:999px;background:var(--sand);border:1px solid var(--line);overflow:hidden;margin:0;max-width:100%}' +
       '.bsp-bar-mini{height:4px}' +
       '.bsp-bar-fill{height:100%;width:0%;max-width:100%;background:var(--accent);transition:width .35s ease}' +
       '.bsp-bar.is-indeterminate .bsp-bar-fill{width:100%;opacity:.9;background:repeating-linear-gradient(90deg,var(--accent) 0 12px,transparent 12px 20px);animation:bsp-indet 1s linear infinite}' +
       '@keyframes bsp-indet{to{transform:translateX(20px)}}' +
       '.bsp-keepopen{margin:0;font:400 12px/1.4 var(--font);color:var(--ink);background:var(--sand);border:1px solid var(--line);border-radius:8px;padding:7px 10px;overflow-wrap:anywhere}' +
       '.bsp-keepopen[hidden],.bsp-results[hidden],.bsp-stop[hidden]{display:none !important}' +
-      '.bsp-feed{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;margin:0}' +
-      '.bsp-feed-empty{margin:0;color:var(--muted);font-size:12px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}' +
-      '.bsp-row{flex:0 0 auto;min-height:auto;overflow:visible;background:var(--sand);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-wrap:anywhere}' +
-      '.bsp-co{display:block;font:600 13px/1.3 var(--font);color:var(--ink);max-width:100%;overflow-wrap:anywhere;word-break:break-word;white-space:normal}' +
-      '.bsp-jt{font:500 12px/1.45 var(--font);color:var(--muted);margin-top:2px;overflow-wrap:anywhere;white-space:normal}' +
-      '.bsp-when{font:500 12px/1.3 var(--font);color:var(--muted);margin-top:3px;overflow-wrap:anywhere;white-space:normal}' +
       '.bsp-actions{display:flex;flex-direction:column;gap:8px;flex:none}' +
       '.bsp-stop{font:600 13px/1 var(--font);padding:11px 18px;border:1px solid var(--danger);border-radius:10px;background:var(--danger-soft);color:var(--danger);cursor:pointer;width:100%;max-width:100%;min-width:0}' +
       '.bsp-stop:hover{background:var(--danger);color:var(--on-accent)}' +
@@ -852,7 +755,7 @@
       '.bsp-credit .credit-sep{margin:0 5px;color:var(--muted)}' +
       'button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}' +
       '@media (prefers-reduced-motion:reduce){:host,.bsp-body,.bsp-mini,.bsp-bar-fill{transition:none !important}' +
-      '.bsp-bar.is-indeterminate .bsp-bar-fill{animation:none}}'
+      '.bsp-bar.is-indeterminate .bsp-bar-fill{animation:none}.bsp-joke span{animation:none}}'
     );
   }
 
@@ -872,12 +775,10 @@
     externalLinkRel: externalLinkRel,
     parseKnownTotal: parseKnownTotal,
     formatRunningLabel: formatRunningLabel,
-    formatFeedWhen: formatFeedWhen,
-    computePanelBox: computePanelBox,
-    rectsIntersect: rectsIntersect,
+    setJokes: setJokes,
+    JOKES: JOKES,
     layoutPanel: layoutPanel,
     installPanel: installPanel,
-    mountDragGrip: mountDragGrip,
   };
 
   root.BasvuruScrapePanelUi = api;

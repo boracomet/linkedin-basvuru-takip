@@ -10,6 +10,8 @@ if (!S) throw new Error('status.js must load before results.js');
 
 const STORAGE_SNAPSHOT = 'basvuruSnapshot';
 const CLOSED = S.CLOSED_PHRASE;
+const COVERAGE_NOTE =
+  'Bu sayılar yalnızca LinkedIn’deki görüntülenmeleri ve CV indirmelerini kapsar. Firmalar 3. parti hizmetler kullanıyor, sana e-postayla dönüyor veya bildirim gitmeden CV’ni indiriyor olabilir.';
 
 let apps = [];
 let meta = {};
@@ -570,6 +572,84 @@ function renderMix() {
     '</div>';
 }
 
+/** Months back from the scan day; LinkedIn only gives "3 ay önce", so a month is the finest honest step. */
+function monthBucket(a) {
+  const h = ageHours(a.appliedAt);
+  return h >= 1e9 ? -1 : Math.min(12, Math.floor(h / 720));
+}
+
+function renderTimeline() {
+  const root = document.getElementById('timeline');
+  if (!root) return;
+  const rows = Array.from({ length: 13 }, () => ({ seen: 0, unseen: 0 }));
+  let undated = 0;
+  for (const a of apps) {
+    const i = monthBucket(a);
+    if (i < 0) undated += 1;
+    else rows[i][statusOf(a).seen ? 'seen' : 'unseen'] += 1;
+  }
+  setText('zaman-note', undated ? undated + ' başvurunun tarihi okunamadı.' : 'Tarama gününden kaç ay önce.');
+  let last = 12;
+  while (last > 0 && !(rows[last].seen + rows[last].unseen)) last -= 1;
+  const cols = rows.slice(0, last + 1).map((r, i) => ({
+    seen: r.seen,
+    unseen: r.unseen,
+    total: r.seen + r.unseen,
+    short: i === 0 ? '&lt;1 ay' : i === 12 ? '1 yıl+' : i + ' ay',
+    long: i === 0 ? '1 aydan yeni' : i === 12 ? '1 yıl ve öncesi' : i + ' ay önce',
+  })).reverse();
+  const max = Math.max(1, ...cols.map((c) => c.total));
+  if (undated === apps.length) {
+    root.innerHTML = '<p class="mix-empty">Tarih bilgisi yok.</p>';
+    return;
+  }
+  root.innerHTML =
+    '<div class="tl-legend"><span><i class="sw seen"></i>Görüntülendi</span><span><i class="sw unseen"></i>Görüntülenmedi</span></div>' +
+    '<div class="tl" style="--n:' + cols.length + '">' +
+    cols.map((c) =>
+      '<div class="tl-col" tabindex="0" role="img" aria-label="' +
+      esc(c.long + ': ' + c.total + ' başvuru, ' + c.seen + ' görüntülendi, ' + c.unseen + ' görüntülenmedi') + '">' +
+      '<div class="tl-plot"><div class="tl-bar" style="height:' + (c.total / max) * 100 + '%"><b>' + (c.total || '') + '</b>' +
+      (c.unseen ? '<i class="unseen" style="flex:' + c.unseen + '"></i>' : '') +
+      (c.seen ? '<i class="seen" style="flex:' + c.seen + '"></i>' : '') +
+      '</div></div><span class="tl-x">' + c.short + '</span>' +
+      '<span class="tl-tip"><strong>' + c.long + '</strong>' + c.total + ' başvuru<br>' + c.seen + ' görüntülendi (' + pctLabel(c.seen, c.total) + ')<br>' + c.unseen + ' görüntülenmedi</span></div>'
+    ).join('') +
+    '</div><details class="tl-table"><summary>Tablo olarak gör</summary><table><thead><tr><th>Dönem</th><th>Başvuru</th><th>Görüntülendi</th><th>Görüntülenmedi</th></tr></thead><tbody>' +
+    cols.map((c) => '<tr><td>' + c.long + '</td><td>' + c.total + '</td><td>' + c.seen + '</td><td>' + c.unseen + '</td></tr>').join('') +
+    '</tbody></table></details>';
+}
+
+function renderRanks() {
+  const groups = groupByCompany(apps)
+    .filter((g) => (g.apps[0].company || '').trim())
+    .map((g) => ({ g, n: g.apps.length, seen: g.apps.filter((a) => statusOf(a).seen).length }));
+  const fill = (id, list, text, empty) => {
+    const root = document.getElementById(id);
+    if (!root) return;
+    root.innerHTML = list.slice(0, 5).map((x) =>
+      '<button type="button" class="rank-row" data-company="' + esc(x.g.name) + '"><span class="logo-wrap">' + logoEl(x.g.logo, x.g.name) +
+      '</span><span class="nm">' + esc(x.g.name) + '</span><span class="ct">' + withStatSpans(text(x)) + '</span></button>'
+    ).join('') || '<p class="mix-empty">' + empty + '</p>';
+    root.querySelectorAll('.rank-row').forEach((b) => b.addEventListener('click', () => openCompany(b.dataset.company)));
+  };
+  fill('rank-seen', groups.filter((x) => x.seen).sort((a, b) => b.seen - a.seen || a.n - b.n),
+    (x) => x.seen + ' / ' + x.n + ' görüntülendi', 'Henüz görüntülenen başvuru yok.');
+  fill('rank-silent', groups.filter((x) => !x.seen && x.n > 1).sort((a, b) => b.n - a.n),
+    (x) => x.n + ' başvuru', 'Böyle bir firma yok. Bu iyi haber.');
+}
+
+function renderFestive() {
+  const F = globalThis.BasvuruFestive;
+  const art = document.getElementById('hero-art');
+  const panel = document.getElementById('festive-panel');
+  if (!F || !art || !panel || !F.active() || !art.hidden) return;
+  art.innerHTML = F.scene();
+  document.getElementById('festive-tree').innerHTML = F.jobTree();
+  art.hidden = false;
+  panel.hidden = false;
+}
+
 function renderHero() {
   const sum = S.summarizeStatuses(apps);
   const total = apps.length;
@@ -584,45 +664,40 @@ function renderHero() {
   setText('kicker-range', rangeLabel);
   setText('kicker-scraped', scraped);
   setText('hero-total', total);
-  setText('hero-apps', total);
   setText('hero-companies', companies);
   setText('hero-viewed', seen);
   setText('hero-cv', cv);
-  setText('hero-unseen', unseen);
   setText('unseen-box-num', unseen);
   setStatText('unseen-box-sub', '/ ' + total + ' ba\u015fvuru');
   setText('seal-rate', pctLabel(seen, total));
   setStatText('seal-sub', 'CV indirilenler dahil \u00b7 ' + seen + ' / ' + total);
-  setText('meter-label', pctLabel(unseen, total));
   setText('fn-total', total);
   setText('fn-viewed', seen);
   setText('fn-cv', cv);
   setText('fn-viewed-p', pctLabel(seen, total));
   setText('fn-cv-p', pctLabel(cv, total));
-  setText('n-total', total);
-  setText('n-unseen', unseen);
-  setText('p-unseen', pctLabel(unseen, total));
-  setText('n-viewed', seen);
-  setText('n-cv', cv);
-  setText('n-repost-nv', repostNv);
+  setText('fn-repost', repostNv);
+  setText('fn-repost-p', pctLabel(repostNv, total));
+  setText('ft-seen', seen - cv);
+  setText('ft-cv', cv);
+  setText('ft-wait', unseen - repostNv);
+  setText('ft-again', repostNv);
   setText('ft-scraped', scraped);
   setText('ft-count', String(apps.length));
   document.title = total + ' ba\u015fvuru \u2014 ' + rangeLabel + ' \u2014 Ba\u015fvuru \u0130statistikleri';
 
   requestAnimationFrame(() => {
-    const unseenPct = total ? (unseen / total) * 100 : 0;
-    const meter = document.getElementById('meter-fill');
-    if (meter) meter.style.width = unseenPct + '%';
-    const meterTrack = document.getElementById('meter-track');
-    if (meterTrack) meterTrack.setAttribute('aria-valuenow', String(Math.round(unseenPct)));
-    const bars = { total, viewed: seen, cv };
+    const bars = { total, viewed: seen, cv, repost: repostNv };
     document.querySelectorAll('[data-bar]').forEach((el) => {
       const n = bars[el.dataset.bar] || 0;
       el.style.width = n === 0 ? '0%' : Math.max(2.5, (n / total) * 100) + '%';
     });
   });
   renderMix();
+  renderTimeline();
+  renderRanks();
   renderTops();
+  renderFestive();
 }
 
 function render() {
@@ -756,6 +831,7 @@ function buildSummaryPrintHtml() {
     '</div></div>' +
     '</div>' +
     '<p class="print-note">G\u00f6r\u00fcnt\u00fclenen ba\u015fvuru, CV indirilenleri de kapsar. Hi\u00e7 g\u00f6r\u00fcnt\u00fclenmeyen say\u0131s\u0131, g\u00f6r\u00fcnt\u00fclenmeden yeniden yay\u0131nlananlar\u0131 da kapsar.</p>' +
+    '<p class="print-note">' + COVERAGE_NOTE + '</p>' +
     '<h2>En \u00e7ok ba\u015fvurdu\u011fun \u015firketler</h2>' +
     '<ol class="print-tops">' +
     tops +
@@ -828,6 +904,7 @@ function buildCompanyPrintHtml(name) {
     c.repostUnseen +
     '</div></div>' +
     '</div>' +
+    '<p class="print-note">' + COVERAGE_NOTE + '</p>' +
     '<h2>Ba\u015fvurular</h2>' +
     jobs +
     printCreditHtml() +
@@ -1054,6 +1131,18 @@ function wireOnce() {
 }
 
 wireOnce();
+
+/** Shown inside LinkedIn by results-view.js. */
+function wireEmbed() {
+  if (!/[?&]embed=1/.test(location.search) || window.parent === window) return;
+  document.documentElement.classList.add('embed');
+  const tell = (type) => window.parent.postMessage({ type }, 'https://www.linkedin.com');
+  tell('basvuru-results-ready');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') tell('basvuru-results-close');
+  });
+}
+wireEmbed();
 
 function bootResults() {
   if (window.__BASVURU_SNAPSHOT__) {
