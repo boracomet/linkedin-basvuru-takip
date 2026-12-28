@@ -89,9 +89,9 @@ details{border-top:1px solid #1d160040;padding:6px 0}summary{cursor:pointer;font
 .shots figure{margin:0}.shots img{border-radius:12px;border:1px solid var(--line)}
 figcaption{color:var(--soft);font-size:15px;margin-top:10px}
 .note{border-top:1px solid var(--line)}.note p{color:var(--soft)}.note h3{margin-top:24px}
-footer{border-top:1px solid var(--line);min-height:92px;padding-block:20px!important;text-align:center}#canli{margin:0 auto;font-size:16px;color:var(--soft)}#canli b{color:var(--ink);font-size:20px;margin:0 2px}#canli i{display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:#22a565;animation:nabiz 2s infinite}@keyframes nabiz{50%{box-shadow:0 0 0 7px #22a56533}}
+footer{border-top:1px solid var(--line);min-height:92px;padding-block:20px!important;text-align:center}#ziyaret{margin:0 auto;font-size:16px;color:var(--soft)}#ziyaret b{color:var(--ink);font-size:20px;margin:0 2px}
 @media(max-width:820px){.hero .in,.two,.demo{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#canli i{animation:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -169,13 +169,13 @@ footer{border-top:1px solid var(--line);min-height:92px;padding-block:20px!impor
   <p>Yalnızca LinkedIn’deki görüntülenmeleri ve CV indirmelerini. Firmalar 3. parti hizmetler kullanıyor, sana e-postayla dönüyor veya bildirim gitmeden CV’ni indiriyor olabilir.</p>
   <h3>Verilerim nereye gidiyor?</h3>
   <p>Eklentinin okuduğu veriler hiçbir yere gitmez, sonuçlar bilgisayarında kalır.</p>
-  <p>Yalnızca bu sitenin altındaki ziyaretçi sayacı için tarayıcın <a href="https://www.emqx.com/en/mqtt/public-mqtt5-broker">EMQX’in herkese açık sunucusuna</a> bağlanır. Çerez kullanılmaz, rastgele bir numara gönderilir. Her bağlantıda olduğu gibi sunucu IP adresini görebilir.</p>
+  <p>Bu sitenin altındaki sayaç, aynı kişiyi iki kez saymamak için IP adresini kullanır. Tarayıcın adresi <a href="https://www.ipify.org/">ipify</a> ile öğrenir, geri çözülmesi zor bir koda çevirir ve <a href="https://github.com/JasonLovesDoggo/abacus">Abacus</a> sayaç servisine yalnızca bu kodu yazar. Kod, son girişinden altı ay sonra silinir. Çerez kullanılmaz. Her bağlantıda olduğu gibi bu servisler IP adresini görebilir.</p>
   <h3>LinkedIn buna ne der?</h3>
   <p>Bu araç LinkedIn’e ait değildir. LinkedIn’in kullanım koşulları otomatik araçları kısıtlar, bu yüzden hesap kısıtlaması riski sıfır değildir. Aynı listeyi arka arkaya taramaktan kaçın.</p>
   <p><a href="https://github.com/boracomet/linkedin-basvuru-takip">Kaynak kodu GitHub’da</a></p>
 </div></section>
 </main>
-<footer class="band"><p id="canli" hidden><i></i>Şu an sitede <b>1</b> kişi var</p></footer>
+<footer class="band"><p id="ziyaret" hidden>Bu siteye toplam <b>0</b> kişi girdi</p></footer>
 
 <script src="anlatim.js"></script>
 <script src="sayac.js"></script>
