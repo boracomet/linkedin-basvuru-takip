@@ -1,10 +1,10 @@
 #!/bin/bash
 # Başvuru İstatistik: Mac kurulumu ve güncellemesi.
-# Dosyaları GitHub'dan indirir, ev klasörüne açar ve Chrome'un eklentiler sayfasını açmayı dener.
+# Eklenti paketini indirir, ev klasörüne açar ve Chrome'un eklentiler sayfasını açmayı dener.
 # Yönetici parolası istemez, sistem ayarlarına dokunmaz.
 main() {
   set -euo pipefail
-  local url="${BASVURU_ZIP_URL:-https://github.com/boracomet/linkedin-basvuru-takip/archive/refs/heads/main.zip}"
+  local url="${BASVURU_ZIP_URL:-https://boracomet.github.io/linkedin-basvuru-takip/basvuru-istatistik.zip}"
   local hedef="${BASVURU_HEDEF:-$HOME/Basvuru-Istatistik}"
   local tmp kaynak
   tmp="$(mktemp -d)"

@@ -5,5 +5,6 @@ cd "$(dirname "$0")/.."
 node kur/konsol-olustur.mjs
 rm -rf _site
 mkdir -p _site
-cp -R site/index.html site/img fonts _site/
+cp -R site/index.html site/anlatim.js site/img fonts _site/
+bash kur/paketle.sh _site/basvuru-istatistik.zip
 cp icons/logo.svg icons/icon32.png assets/tanitim.mp4 kur/konsol.js _site/

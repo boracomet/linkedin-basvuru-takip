@@ -1,12 +1,12 @@
 # Başvuru İstatistik: Windows kurulumu ve güncellemesi.
-# Dosyaları GitHub'dan indirir, kullanıcı klasörüne açar ve Chrome'u açar.
+# Eklenti paketini indirir, kullanıcı klasörüne açar ve Chrome'u açar.
 # Yönetici izni istemez, sistem ayarlarına dokunmaz.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $url = if ($env:BASVURU_ZIP_URL) { $env:BASVURU_ZIP_URL } else { 'https://github.com/boracomet/linkedin-basvuru-takip/archive/refs/heads/main.zip' }
+  $url = if ($env:BASVURU_ZIP_URL) { $env:BASVURU_ZIP_URL } else { 'https://boracomet.github.io/linkedin-basvuru-takip/basvuru-istatistik.zip' }
   $hedef = if ($env:BASVURU_HEDEF) { $env:BASVURU_HEDEF } else { Join-Path $HOME 'Basvuru-Istatistik' }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('basvuru-' + [guid]::NewGuid().ToString('N'))
 

@@ -20,7 +20,31 @@
 
 ## Kurulum
 
-### Terminalle
+**[ZIP’i indir](https://boracomet.github.io/linkedin-basvuru-takip/basvuru-istatistik.zip)** ve aşağıdaki adımları izle.
+
+![ZIP’i açma, chrome://extensions, Geliştirici modu, Paketlenmemiş öğe yükle ve klasörü seçme adımlarını gösteren animasyon](assets/kurulum-tr.gif)
+
+| | Türkçe Chrome | İngilizce Chrome |
+| --- | --- | --- |
+| 1 | ZIP’i aç. Mac’te çift tıkla, Windows’ta sağ tıkla ve **Tümünü ayıkla**’yı seç. | Windows’ta **Extract All** |
+| 2 | Adres çubuğuna `chrome://extensions` yaz, Enter’a bas. | Aynı |
+| 3 | Sağ üstten **Geliştirici modu**nu aç. | **Developer mode** |
+| 4 | Sol üstteki **Paketlenmemiş öğe yükle**ye bas. | **Load unpacked** |
+| 5 | ZIP’ten çıkan `basvuru-istatistik` klasörünü seç. | Aynı |
+
+Kart göründüyse kuruldu. Klasörü sonra silme veya taşıma.
+
+<details>
+<summary>Animasyonu İngilizce Chrome için göster</summary>
+
+![Aynı adımlar İngilizce Chrome’da: Developer mode ve Load unpacked](assets/kurulum-en.gif)
+
+</details>
+
+<details>
+<summary>Terminal veya konsol kullanmak istersen</summary>
+
+Aşağıdaki komutlar dosyaları ev klasöründeki `Basvuru-Istatistik` klasörüne açar. Sonra 2. adımdan devam et.
 
 Mac (Terminal):
 
@@ -34,29 +58,13 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/boracomet/linkedin-basvuru-takip/main/kur/windows.ps1 | iex
 ```
 
-Komut, dosyaları ev klasöründeki `Basvuru-Istatistik` klasörüne açar. Chrome mağaza dışındaki eklentiyi kendiliğinden kurdurmaz, bu yüzden aşağıdaki 2-4. adımları sen yaparsın.
+Hiç kurmadan denemek için [Başvuruldu sayfanı](https://www.linkedin.com/jobs-tracker/?stage=applied) aç, geliştirici konsoluna [`kur/konsol.js`](kur/konsol.js) dosyasının içeriğini yapıştır ve panelden **Başlat**’a bas. Sonuç HTML dosyası olarak iner. İlan etiketleri ve kayıtlı sonuçlar bu sürümde yoktur.
 
-### Elle
+Konsola yapıştırılan kod, açık LinkedIn hesabına erişebilir. Yalnızca bu depodaki dosyayı kullan.
 
-1. [ZIP dosyasını indir](https://github.com/boracomet/linkedin-basvuru-takip/archive/refs/heads/main.zip), aç ve klasörü silmeyeceğin bir yere taşı.
-2. Chrome’da `chrome://extensions` adresini aç.
-3. Sağ üstten **Geliştirici modu**nu aç.
-4. **Paketlenmemiş öğe yükle**ye bas ve içinde `manifest.json` olan klasörü seç.
+</details>
 
-### Kurmadan, konsoldan
-
-1. [Başvuruldu sayfanı](https://www.linkedin.com/jobs-tracker/?stage=applied) aç.
-2. Geliştirici konsolunu aç (Mac: Cmd + Option + J, Windows: Ctrl + Shift + J).
-3. [`kur/konsol.js`](kur/konsol.js) dosyasının içeriğini yapıştır ve sağdaki panelden **Başlat**’a bas.
-
-Sonuç HTML dosyası olarak iner. Bu sürümde ilan etiketleri ve kayıtlı sonuçlar yoktur.
-
-> [!WARNING]
-> Konsola yapıştırılan kod, açık LinkedIn hesabına erişebilir. Yalnızca bu depodaki dosyayı kullan.
-
-### Güncelleme
-
-Terminal komutunu yeniden çalıştır veya yeni ZIP’i aynı klasörün üzerine aç. Sonra `chrome://extensions` sayfasında eklentinin yenile (↻) düğmesine bas ve LinkedIn sekmesini yenile. Klasörün yeri değişmezse kayıtlı sonuçların kalır.
+**Güncelleme:** Yeni ZIP’in içindekileri aynı klasörün üzerine kopyala, uzantılar sayfasında karttaki yenile (↻) simgesine bas ve LinkedIn sekmesini yenile. Klasörün yeri değişmezse kayıtlı sonuçların kalır.
 
 ## Kullanım
 
