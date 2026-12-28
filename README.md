@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://boracomet.github.io/linkedin-basvuru-takip/"><b>Kurulum sayfası ve tanıtım videosu</b></a></p>
 
-[![Tarama panelini gösteren tanıtım videosundan bir kare](site/img/video.jpg)](https://boracomet.github.io/linkedin-basvuru-takip/)
+[![Tanıtım videosunun kapağı: Başvurdun. Baktılar mı?](assets/video-kapak.jpg)](https://boracomet.github.io/linkedin-basvuru-takip/)
 
 > [!IMPORTANT]
 > **Sayılar her şeyi göstermez.** Yalnızca LinkedIn’deki görüntülenmeleri ve CV indirmelerini kapsar. Firmalar 3. parti hizmetler kullanıyor, sana e-postayla dönüyor veya sana bildirim gitmeden CV’ni indiriyor olabilir. “Görüntülenmedi” yazması, başvuruna kimsenin bakmadığını kanıtlamaz.

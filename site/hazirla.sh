@@ -7,4 +7,4 @@ rm -rf _site
 mkdir -p _site
 cp -R site/index.html site/anlatim.js site/img fonts _site/
 bash kur/paketle.sh _site/basvuru-istatistik.zip
-cp icons/logo.svg icons/icon32.png assets/tanitim.mp4 kur/konsol.js _site/
+cp icons/logo.svg icons/icon32.png assets/tanitim.mp4 assets/video-kapak.jpg kur/konsol.js _site/

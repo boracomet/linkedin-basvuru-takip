@@ -42,6 +42,7 @@ img,video{display:block;max-width:100%;height:auto}
 .hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
 .hero img{width:72px;height:72px;margin-bottom:20px}
 .hero video{width:100%;aspect-ratio:16/9;border-radius:12px;background:#02264c}
+.film{position:relative}#izle{position:absolute;inset:0;margin:auto;width:84px;height:84px;padding:0;justify-content:center;border-radius:50%;background:#001f42e6;color:#fff}#izle[hidden]{display:none}#izle svg{width:40px}@media(max-width:600px){#izle{width:56px;height:56px}#izle svg{width:26px}}
 .go{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .go a,button{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:700;text-decoration:none;cursor:pointer}
 .go a{background:#fff;color:var(--blue)}.go a:first-child,button{background:var(--gold);color:#1d1600}
@@ -100,7 +101,7 @@ figcaption{color:var(--soft);font-size:15px;margin-top:10px}
     <p>Başvuru İstatistik, LinkedIn’deki Başvuruldu listeni okur. Kaç başvurunun görüntülendiğini, kaçında CV’nin indirildiğini tek ekranda gösterir.</p>
     <div class="go"><a href="basvuru-istatistik.zip" download>ZIP’i indir</a><a href="#kur">Nasıl kurulur?</a></div>
   </div>
-  <video controls playsinline preload="none" poster="img/video.jpg" src="tanitim.mp4" aria-label="44 saniyelik tanıtım videosu"></video>
+  <div class="film"><video controls playsinline preload="none" poster="video-kapak.jpg" src="tanitim.mp4" aria-label="44 saniyelik tanıtım videosu"></video><button type="button" id="izle" aria-label="Tanıtım videosunu oynat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l14 8-14 8z" fill="currentColor"/></svg></button></div>
 </div></header>
 
 <main>
@@ -179,6 +180,10 @@ figcaption{color:var(--soft);font-size:15px;margin-top:10px}
   const say = (b, text) => { const old = b.dataset.t || (b.dataset.t = b.textContent); b.textContent = text; setTimeout(() => { b.textContent = old; }, 2500); };
   const copy = (b, text) => navigator.clipboard.writeText(text).then(() => say(b, 'Kopyalandı'), () => say(b, 'Kopyalanamadı, elle seç'));
   for (const b of document.querySelectorAll('[data-copy]')) b.onclick = () => copy(b, document.getElementById(b.dataset.copy).textContent);
+  // The browser's own controls would cover the cover picture, so they come with playback.
+  const film = document.querySelector('.film video'), izle = document.getElementById('izle');
+  film.controls = false; izle.hidden = false;
+  izle.onclick = () => { izle.hidden = true; film.controls = true; film.focus(); film.play(); };
   // Fetched before the click: browsers allow the clipboard only right after it.
   let code = '';
   const load = () => fetch('konsol.js').then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).then((t) => { code = t; });
